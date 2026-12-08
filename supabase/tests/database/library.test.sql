@@ -1,0 +1,71 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
+select plan(26);
+insert into auth.users(id,email,raw_user_meta_data) values
+ ('40000000-0000-0000-0000-000000000001','catalog-sql-admin@example.invalid','{"display_name":"Catalog SQL test admin"}'),
+ ('40000000-0000-0000-0000-000000000002','catalog-sql-user@example.invalid','{"display_name":"Catalog SQL test learner"}');
+update profiles set role='GLOBAL_ADMIN' where id='40000000-0000-0000-0000-000000000001';
+insert into learning_sessions(id,user_id,title) values('41000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000002','Catalog SQL fixture');
+-- Isolate a tiny synthetic snapshot inside this rolled-back transaction.
+update library_works set active=false;
+create temporary table library_seed(title text,he_title text);
+insert into library_seed values('SQL CATALOG A','בדיקה א'),('SQL CATALOG B','בדיקה ב');
+create function pg_temp.library_payload() returns jsonb language sql as $$
+ select jsonb_build_object('categories','[{"key":"[\"SQL\"]","parent_key":null,"path":["SQL"],"title":"SQL","he_title":"בדיקה","position":0}]'::jsonb,
+ 'works',(select jsonb_agg(jsonb_build_object('title',title,'he_title',he_title,'paths','[["SQL"]]'::jsonb,'category_keys','["[\"SQL\"]"]'::jsonb,'policy_category_keys','["sefaria/sql"]'::jsonb,'authors','[]'::jsonb,'metadata','{}'::jsonb)) from pg_temp.library_seed));
+$$;
+select is((public.library_import('40000000-0000-0000-0000-000000000001',pg_temp.library_payload())->>'new_count')::integer,2,'New catalog works discovered');
+create temporary table library_state(a uuid,b uuid,c uuid,approval uuid,hit uuid,run uuid);
+insert into library_state(a,b) select (select id from library_works where title='SQL CATALOG A'),(select id from library_works where title='SQL CATALOG B');
+grant all on library_state to authenticated;
+select is(public.library_decide('40000000-0000-0000-0000-000000000002','41000000-0000-0000-0000-000000000001',(select a from library_state))->>'reason','WORK_NOT_APPROVED','Unapproved work denied');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000002',true);
+select throws_ok('select public.library_overview()','42501','Admin required','Learner cannot browse administrator catalog');
+select throws_ok($q$select public.library_save(0,'[]')$q$,'42501','Admin required','Learner cannot approve works');
+select throws_like($q$update public.library_works set active=false$q$,'%permission denied%','Direct catalog writes denied');
+select throws_like($q$select public.library_import('40000000-0000-0000-0000-000000000002','{}')$q$,'%permission denied%','Client cannot impersonate importer');
+select throws_like($q$select public.library_publish('40000000-0000-0000-0000-000000000002','41000000-0000-0000-0000-000000000001',(select a from library_state),'{}')$q$,'%permission denied%','Client cannot forge accepted evidence');
+select set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000001',true);
+select is(jsonb_array_length(public.library_category_selection('["SQL"]')),2,'Category selection snapshots exactly current works');
+select is((public.library_page('בדיקה א')->'works'->0->>'id'),(select a::text from library_state),'Hebrew title resolves same work as English');
+select public.library_save((public.library_overview()->>'revision')::bigint,(select jsonb_agg(jsonb_build_object('id',x->>'id','approved',true)) from jsonb_array_elements(public.library_category_selection('["SQL"]')) x));
+select is((public.library_overview()->>'approved')::integer,2,'Bulk category approval materializes individual approvals');
+reset role;
+update library_state set approval=(select current_approval_id from library_works where id=library_state.a);
+select is(public.library_decide('40000000-0000-0000-0000-000000000002','41000000-0000-0000-0000-000000000001',(select a from library_state))->>'allowed','true','Approved work passes central gate');
+insert into library_seed values('SQL CATALOG C','בדיקה ג');
+select is((public.library_import('40000000-0000-0000-0000-000000000001',pg_temp.library_payload())->>'new_count')::integer,1,'Sync discovers added work');
+update library_state set c=(select id from library_works where title='SQL CATALOG C');
+select is((select id from library_works where title='SQL CATALOG A'),(select a from library_state),'Sync preserves canonical identity');
+select is((select current_approval_id from library_works where title='SQL CATALOG A'),(select approval from library_state),'Sync preserves existing approval');
+select is(public.library_decide('40000000-0000-0000-0000-000000000002','41000000-0000-0000-0000-000000000001',(select c from library_state))->>'allowed','false','New category child never inherits old bulk approval');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000001',true);
+select public.library_save((public.library_overview()->>'revision')::bigint,jsonb_build_array(jsonb_build_object('id',(select c from library_state),'approved',false)));
+select is((public.library_page('SQL CATALOG C',null,'REVIEW')->>'total')::integer,0,'Explicit negative review clears review filter');
+reset role;
+select is((select a.approved from public.library_works w join public.library_approval_events a on a.id=w.current_approval_id where w.id=(select c from library_state)),false,'Reviewed without approval stays unapproved');
+select throws_ok($q$select public.library_decide('40000000-0000-0000-0000-000000000001','41000000-0000-0000-0000-000000000001',(select a from library_state))$q$,'42501','Session unavailable','Other learner cannot borrow session');
+update library_state set hit=(public.library_publish('40000000-0000-0000-0000-000000000002','41000000-0000-0000-0000-000000000001',a,
+ jsonb_build_object('title','SQL CATALOG A','canonical_ref','SQL CATALOG A:1','source_key','sql:catalog:a','version_key','sql:catalog:edition','version_title','Synthetic fixture edition','language','en','text','SYNTHETIC SQL TEST ONLY; NOT TORAH','provenance','{}'::jsonb))->>'id')::uuid;
+select ok((select library_approval_id is not null and policy_rule_id is null from source_hits where id=(select hit from library_state)),'Accepted hit retains positive authorizing event');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000001',true);
+select public.library_save((public.library_overview()->>'revision')::bigint,jsonb_build_array(jsonb_build_object('id',(select a from library_state),'approved',false)));
+select throws_ok($q$select public.library_save(0,'[]')$q$,'PT409','Library changed; reload before saving','Stale save rejected');
+reset role;
+select throws_ok($q$select public.source_gateway_open('40000000-0000-0000-0000-000000000002','41000000-0000-0000-0000-000000000001',(select hit from library_state))$q$,'PT403','Saved source outside current approved library','Cached text blocked after approval removal');
+insert into source_policy_rules(scope_type,scope_key,state,revision,admin_display_name) select 'CATEGORY','sefaria/sql','EXCLUDED',0,'SQL test';
+select is(public.library_decide('40000000-0000-0000-0000-000000000002','41000000-0000-0000-0000-000000000001',(select b from library_state))->>'state','EXCLUDED','Global exclusion defeats positive approval');
+select is(public.library_decide('40000000-0000-0000-0000-000000000002','41000000-0000-0000-0000-000000000001',(select c from library_state))->>'allowed','false','Legacy rules cannot supply missing positive approval');
+update library_state set run=public.library_sync_start('40000000-0000-0000-0000-000000000001','[]');
+select throws_ok($q$select public.library_sync_commit('40000000-0000-0000-0000-000000000001',(select run from library_state),1)$q$,'22023','Incomplete catalog upload','Partial upload cannot replace catalog');
+select is((select count(*)::integer from library_works where active),3,'Failed upload preserves complete catalog');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000002',true);
+select throws_ok('select retrieved_text from public.source_hits','42501','permission denied for table source_hits','New source text still protected from direct API reads');
+reset role;
+select * from finish();
+rollback;

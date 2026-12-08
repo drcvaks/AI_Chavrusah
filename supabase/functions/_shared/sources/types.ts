@@ -12,7 +12,8 @@ export interface SourceDescriptor {
 export interface SourceHit {
   id: string; session_id: string; source_key: string; provider: string;
   canonical_ref: string; title: string; version_title: string; language: string;
-  retrieved_text: string; is_mock: boolean; policy_rule_id: string;
+  retrieved_text: string; is_mock: boolean; policy_rule_id: string | null;
+  library_work_id?: string; library_approval_id?: string;
   policy_decision: 'APPROVED' | 'ON_REQUEST_AUTHORIZED'; policy_snapshot: SourceDecision;
   retrieved_at: string; provenance_metadata: Record<string, unknown>;
   current_access?: SourceDecision;

@@ -14,7 +14,7 @@ export default function SessionSources() {
   const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null); const [reload, setReload] = useState(0);
   useFocusEffect(useCallback(() => {
     let active = true; setLoading(true); setHit(null); setError(null);
-    void Promise.all([getSourceCatalog(id), getSourceHistory(id)]).then(([sources, saved]) => { if (active) { setCatalog(sources); setHistory(saved); } })
+    void Promise.all([getSourceCatalog(id), getSourceHistory(id)]).then(([sources, saved]) => { if (active) { setCatalog(sources); setHistory(saved.filter(source => source.is_mock)); } })
       .catch((failure) => { if (active) setError(messageOf(failure)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   // A reload token intentionally rechecks policy and discards previously displayed text.
@@ -25,7 +25,7 @@ export default function SessionSources() {
     try {
       const current = await operation();
       const [sources, saved] = await Promise.all([getSourceCatalog(id), getSourceHistory(id)]);
-      setCatalog(sources); setHistory(saved); if (current) setHit(current);
+      setCatalog(sources); setHistory(saved.filter(source => source.is_mock)); if (current) setHit(current);
     } catch (failure) { setError(messageOf(failure)); }
     finally { setBusy(false); }
   }

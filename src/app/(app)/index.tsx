@@ -16,5 +16,6 @@ export default function Home() {
     </Card>
     <Button title="Account settings" secondary onPress={() => router.push('/settings')} />
     {isAdmin && <Button title="Admin workspace" secondary onPress={() => router.push('/admin')} />}
+    {isAdmin && <Button title="Source Library" secondary onPress={() => router.push('/source-library')} />}
   </Screen>;
 }

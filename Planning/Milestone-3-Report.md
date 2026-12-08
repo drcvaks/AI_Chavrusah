@@ -1,6 +1,6 @@
 # AI Chavrusah Milestone 3 Report
 
-November 18, 2026. Global source policy and synthetic SourceGateway implementation. Owner acceptance is pending; Milestone 4 has not started.
+November 18, 2026. Historical record of the global source policy and synthetic SourceGateway delivery. On December 8 the owner authorized catalog-first Sefaria development; see Sefaria-Catalog-Report.md for the current implementation.
 
 ## Delivered behavior
 

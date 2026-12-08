@@ -4,9 +4,9 @@ AI Chavrusah is a planned voice-first Torah-learning workspace for conversationa
 
 ## Project status
 
-The owner accepted Milestones 1 and 2 and authorized Milestone 3. The app supports private learning sessions, versioned notes, facets and unverified anchors. Milestone 3 adds global source-policy administration and a server-enforced gateway using clearly labeled synthetic sources. No real Torah provider, AI or voice is implemented.
+The app supports private learning sessions, versioned notes, facets and unverified anchors. Global source policy and the synthetic gateway are preserved. The owner authorized the catalog-first Sefaria increment: Source Library now browses the real cached catalog, saves administrator work/category selections, and controls exact-reference Sefaria viewing. AI, voice and full citation verification remain deferred.
 
-The development Supabase project is linked, all Milestone 3 migrations are applied, and the source-gateway Edge Function is deployed. Client configuration is saved in an ignored local `.env`, with `.env.example` as the tracked template. Current validation and the owner checklist are in [the Milestone 3 report](Planning/Milestone-3-Report.md); earlier reports preserve the foundation and notes delivery.
+The development Supabase project is linked, catalog migrations are applied, and the source-gateway and source-library Edge Functions are deployed. Client configuration is saved in an ignored local `.env`, with `.env.example` as the tracked template. Current validation and the owner checklist are in [the Sefaria catalog report](Planning/Sefaria-Catalog-Report.md); the [research plan](Planning/Sefaria-Catalog-Plan.md) documents API/MCP investigation and the verification proposal. Earlier reports preserve the foundation, notes and mock-policy delivery.
 
 ## Run the app
 
@@ -27,7 +27,7 @@ Create an app account with your chosen password and confirm its email before sig
 
 ## Repository contents
 
-- `Codex Instructions for Initial Prompt.txt`: controlling specification and milestone boundaries.
+- `Codex Instructions for Initial Prompt.txt`: original specification and milestone boundaries; `Codex Sefaria Integration.txt`: the owner's current catalog-first integration instructions.
 - `Planning/`: architecture, implementation checklists, decisions, and milestone reports.
 - `Material/`: supplied product-planning reference documents. Earlier proposals do not override the controlling specification.
 - `Docs/`: the owner's independent learning documents for future comparisons; not automatically ingested, edited, or treated as verified Torah sources.
@@ -57,6 +57,10 @@ In Admin workspace, create WORK rules for `mock:work-a` APPROVED, `mock:work-b` 
 Any matching exclusion wins; otherwise version outranks work, author and category, with deeper categories preferred. No matching rule means deny. Editing a rule appends an audited replacement; retiring preserves history and applies remaining rules or default denial. Ordinary users cannot change global policy. Reopening a saved hit requires the original session and current authorization, even when the original decision allowed it. Use Recheck source access after policy changes; already delivered bytes cannot be retracted automatically.
 
 ## Architecture
+
+The Sefaria Source Library caches catalog metadata in Supabase. Admins search Hebrew/English names, expand actual category paths, stage work/category checkboxes, and explicitly Save. Category approval snapshots the current work IDs; new additions remain unapproved. Review metadata before selection and use Needs review to find unreviewed works. Synchronize explicitly; failed/incomplete imports never replace the visible catalog. The initial successful import contained 6,677 works across 1,275 category nodes.
+
+From a learning session, Sefaria sources lists selected works. Choose a precise edition and reference to retrieve actual text with attribution. The authenticated server verifies the canonical work, positive approval and exclusions before retrieval and again at publication. Saved passages recheck current access. Commentaries require separate approval. No real works are preapproved by the developer. Real ON_REQUEST overlays stay blocked; the earlier explicit temporary-permission flow currently applies to mock sources.
 
 Use Expo, React Native, TypeScript, and Expo Router for the app, with Supabase Auth, Postgres, and Row Level Security (RLS) for private data. Keep domain types and services separate from screens. Run privileged source retrieval, source authorization, and AI calls on the server. Each later milestone adds only the interfaces and implementations it needs.
 
@@ -139,10 +143,11 @@ npm.cmd run test:db:hosted
 npm.cmd run test:auth:hosted
 npm.cmd run test:learning:hosted
 npm.cmd run test:sources:hosted
+npm.cmd run test:library:hosted
 npx.cmd supabase db lint --linked --level warning
 ```
 
-Hosted database tests run all SQL test files (currently 93 pgTAP assertions), using real anon/authenticated roles inside rolled-back transactions. The harness raises a SQL error if an assertion fails. Hosted API tests obtain the admin API key only in process memory through the authorized CLI and remove their temporary accounts in cleanup. The learning suite checks private sessions/notes, immutable history, atomic save/restore and concurrent editors. The source suite checks the deployed gateway, policy enforcement, exact-session permission, expiry/revocation and protected historical text. Run hosted tests only against the agreed development project; secrets are not logged or written to disk.
+Hosted database tests run all SQL test files (currently 119 pgTAP assertions), using real anon/authenticated roles inside rolled-back transactions. The harness raises a SQL error if an assertion fails. Hosted API tests obtain the admin API key only in process memory through the authorized CLI and remove their temporary accounts in cleanup. The learning suite checks private notes and concurrent editors; source suites check mock permissions and the real catalog's positive gate, canonical identities, approved passage retrieval and protected historical text. The library suite temporarily changes Genesis/Rashi selections and restores their prior state; run only in the agreed development project. Add `-- --sync` to `test:library:hosted` to test a full real catalog sync. Tests may advance the global revision; reload an open admin draft afterward. Secrets are not logged or written to disk.
 
 Expo generates typed routes in .expo. If typecheck reports stale route names after adding screens, restart Expo to regenerate its route declarations before rechecking.
 
@@ -157,7 +162,7 @@ npm.cmd run test:db
 
 Docker was not available on the development computer during setup, so the hosted checks provide the database-security validation. No Docker installation is required to use the hosted app.
 
-The [Milestone 3 report](Planning/Milestone-3-Report.md) records current check results, changed areas and the owner checklist. Owner sign-in/admin setup is complete. Physical Android acceptance of the source screens remains an owner test.
+The [Sefaria catalog report](Planning/Sefaria-Catalog-Report.md) records current check results, changed areas and the owner checklist. Supabase developer administration now uses aichavrusah@gmail.com; the app's existing administrator login remains separate. Physical Android acceptance remains an owner test.
 
 The Milestone 1 audit recorded 29 entries propagated from four underlying upstream advisories; compatible fixes did not clear them at that time. Dependencies were not upgraded or re-audited in Milestones 2 or 3. See that report and reassess compatible fixes before deployment.
 

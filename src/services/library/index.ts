@@ -1,0 +1,18 @@
+import { requireSupabase } from '../../lib/supabase';
+import type { Edition, LibraryOverview, LibraryPage, LibraryStatus, LibrarySync, Selection } from '../../domain/library';
+import type { SourceHit } from '../../domain/sources';
+function fail(error: { code?: string; message: string } | null) { if (error) throw new Error(error.code === 'PT409' ? 'The library changed elsewhere. Your draft is retained; reload before saving.' : error.message); }
+export async function libraryOverview() { const { data, error } = await requireSupabase().rpc('library_overview'); fail(error); return data as unknown as LibraryOverview; }
+export async function libraryPage(query: string, category: string | null, status: LibraryStatus, offset: number) { const { data, error } = await requireSupabase().rpc('library_page', { p_query: query, p_category: category!, p_status: status, p_offset: offset }); fail(error); return data as unknown as LibraryPage; }
+export async function categorySelection(category: string) { const { data, error } = await requireSupabase().rpc('library_category_selection', { p_category: category }); fail(error); return data as unknown as Selection[]; }
+export async function saveLibrary(revision: number, changes: { id: string; approved: boolean }[]) { const { error } = await requireSupabase().rpc('library_save', { p_expected_revision: revision, p_changes: changes }); fail(error); }
+async function invoke<T>(body: Record<string, string>): Promise<T> {
+  const { data, error } = await requireSupabase().functions.invoke('source-library', { body });
+  if (error) { let message = 'Source library unavailable. Check your connection and try again.'; if ('context' in error && error.context instanceof Response) { try { const detail = await error.context.json(); if (typeof detail.error === 'string') message = detail.error; } catch {} } throw new Error(message); }
+  return data as T;
+}
+export async function syncLibrary() { return (await invoke<{ sync: LibrarySync }>({ action: 'sync' })).sync; }
+export async function inspectWork(id: string) { return (await invoke<{ metadata: Record<string, unknown> }>({ action: 'detail', work_id: id })).metadata; }
+export async function availableWorks() { const { data, error } = await requireSupabase().rpc('library_available'); fail(error); return data as unknown as { id: string; title: string; he_title: string }[]; }
+export async function editions(workId: string, sessionId: string) { return (await invoke<{ versions: Edition[] }>({ action: 'versions', work_id: workId, session_id: sessionId })).versions; }
+export async function retrieveLibrary(workId: string, sessionId: string, reference: string, edition: Edition) { return (await invoke<{ hit: SourceHit }>({ action: 'retrieve', work_id: workId, session_id: sessionId, reference, version_title: edition.versionTitle, language: edition.language })).hit; }

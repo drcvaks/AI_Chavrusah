@@ -387,6 +387,10 @@ deno_version = 2
 # New publishable keys/asymmetric JWTs: handler calls Auth.getUser() before ALL actions.
 verify_jwt = false
 
+[functions.source-library]
+# Auth.getUser verifies every authenticated action inside the handler.
+verify_jwt = false
+
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 

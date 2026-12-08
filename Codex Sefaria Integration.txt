@@ -1,0 +1,197 @@
+# AI Chavrusa — Sefaria Catalog, Source Approval and Verification Integration
+
+## Overall objective
+
+Enhance the existing AI Chavrusa application with an administrator-controlled library of approved Torah sources, using Sefaria's API and MCP services.
+
+**Do not build a new application or replace existing functionality.** First inspect the current codebase, architecture, source filters, database, and implementation checkpoints. Preserve completed work.
+
+The immediate priority is to build a working interface that imports Sefaria's catalog and allows the administrator to approve individual sefarim and categories.
+
+Later, this same approved-source system will control source retrieval and a Mekoros-style citation-verification engine.
+
+## Phase 1 — Research Sefaria's current capabilities
+
+Before writing code:
+
+1. Review the official Sefaria API documentation.
+2. Investigate Sefaria's two official MCP services.
+3. Determine whether Codex can connect to the MCP services in its current environment.
+4. Inspect Sefaria's official MCP GitHub repository.
+5. Investigate the catalog structure, category hierarchy, canonical book titles, Hebrew names, and individual work metadata.
+6. Identify existing source-selection functionality in the AI Chavrusa project and determine what can be reused.
+
+### Official resources
+
+- API documentation: https://developers.sefaria.org/reference/getting-started
+- Developers MCP: https://developers.sefaria.org/mcp
+- Texts MCP: https://mcp.sefaria.org/mcp
+- MCP source code: https://github.com/Sefaria/sefaria-mcp
+- Library catalog: https://www.sefaria.org/api/index
+- Individual work metadata: https://www.sefaria.org/api/v2/index/Genesis
+- Frontend toolkit: https://sefaria.github.io/sefaria-frontend-toolkit/
+
+If MCP access is available, use it to explore the API and validate implementation decisions. Otherwise, use the documented HTTP endpoints directly.
+
+Do not assume MCP access is required for the application to function.
+
+## Phase 2 — Import the Sefaria catalog
+
+Build a server-side catalog synchronization service.
+
+Use Sefaria's `/api/index` endpoint to retrieve the complete available catalog.
+
+Store relevant information locally, including:
+
+- Canonical book identifier/title
+- Hebrew title
+- English title
+- Category and subcategory hierarchy
+- Available author metadata
+- Relevant Sefaria index metadata
+- Synchronization timestamp
+- Administrator approval status
+
+Investigate whether additional metadata endpoints are needed for complex texts and commentaries.
+
+Preserve stable identifiers across catalog updates.
+
+Cache the catalog in the existing database, preferably Supabase if that is what the project currently uses.
+
+Do not fetch the entire catalog every time the administrator opens the interface.
+
+Newly discovered works must remain unapproved until explicitly authorized.
+
+## Phase 3 — Build the administrator approval interface
+
+Create an administrator-only screen called **Source Library**.
+
+The interface must provide:
+
+1. An expandable tree showing Sefaria's actual category hierarchy.
+2. Search by Hebrew or English sefer name.
+3. Checkboxes for individual works.
+4. Bulk approval of categories and subcategories.
+5. Ability to remove approval from previously approved works.
+6. Counts of approved and total works in each category.
+7. Clear distinction between approved and unapproved sources.
+8. Save and reload administrator selections.
+9. Catalog synchronization with a summary of newly discovered works.
+10. A way to inspect a sefer's metadata before approving it.
+
+Use the existing application design and navigation patterns.
+
+### Important approval rules
+
+**Everything is unapproved by default.**
+
+An individual sefer can become approved through an explicit individual approval or an approved category.
+
+Existing exclusions, if implemented, may remain as an additional safeguard, but the positive approval system must be authoritative.
+
+Newly added works must not silently inherit approval from a previously approved category. If an approved category gains new works during synchronization, flag those works for administrator review.
+
+For categories with mixed approval states, show a partial-selection indicator.
+
+Provide a searchable list that scales to the entire Sefaria catalog without performance problems.
+
+## Phase 4 — Central source-policy service
+
+Create or extend a reusable `SourcePolicy` service.
+
+All source-dependent functionality must consult this service:
+
+- Sefaria search
+- Text retrieval
+- Linked commentaries
+- AI conversational responses
+- Source verification
+- Saved sources and caches
+- Source-sheet generation
+- Future MCP-based retrieval
+
+Use the same policy across all of these components.
+
+Do not allow an AI model to override the policy through prompt instructions.
+
+The policy must operate on canonical work identities, not unreliable string matching.
+
+When a source is unapproved, its text must not be supplied to the AI as evidence.
+
+If the user asks about an unavailable source, the AI should explain that the source is outside the currently approved library.
+
+Enforce permissions server-side and protect administrator actions with appropriate authentication and authorization.
+
+## Phase 5 — Test the approval system
+
+Create automated tests demonstrating that:
+
+- An unapproved work cannot be retrieved into AI context.
+- An approved work can be retrieved successfully.
+- A broad category approval works correctly.
+- Individual approval removal takes effect.
+- Newly added Sefaria works remain unapproved.
+- Hebrew and English names resolve to the same canonical work.
+- Linked commentaries cannot bypass restrictions.
+- Cached passages respect current permissions.
+- Unauthorized users cannot change approvals.
+- Catalog synchronization preserves existing approvals.
+
+Test with real Sefaria API responses, including complex works and commentaries.
+
+## Phase 6 — Prepare for Mekoros-style verification
+
+Once the catalog and approval system work, investigate how to add a separate source-verification service.
+
+The objective is to ensure that the AI Chavrusa can distinguish between:
+
+1. A citation that actually exists.
+2. A quotation that matches the original text.
+3. An interpretation that is supported by the source.
+4. An interpretation that is disputed or uncertain.
+5. An unsupported or invented citation.
+
+The verification engine must use only approved sources.
+
+Study the public Sefaria MCP implementation and the previously identified Jude project for potentially reusable techniques, subject to license review.
+
+Investigate Mekoros.com for publicly documented verification approaches, available APIs, or legitimately reusable components. Do not assume its internal source code is public.
+
+Do not implement the full verification engine yet. First provide an architectural proposal showing how it connects to the SourcePolicy service.
+
+## Phase 7 — Preserve AI Chavrusa's learning philosophy
+
+The application is intended to function as a genuine learning chavrusa, not merely a Torah question-answering engine.
+
+Preserve the existing pedagogical sequence:
+
+- Understand the learner's question.
+- Encourage independent reasoning.
+- Explore possible interpretations.
+- Introduce relevant approved sources.
+- Verify citations and distinguish evidence from interpretation.
+- Encourage continued discussion.
+
+Maintain compatibility with voice conversations, text conversations, and future source-sheet generation.
+
+## Required deliverables
+
+Before major implementation, provide:
+
+1. A brief report on Sefaria's API and MCP capabilities.
+2. An assessment of the existing codebase and source-filter functionality.
+3. A proposed database schema.
+4. A file-by-file implementation plan.
+5. Any technical decisions or risks requiring administrator input.
+
+Then proceed with implementing the catalog import and administrator approval interface, making reasonable decisions consistent with the existing architecture.
+
+Run the relevant tests and demonstrate the working catalog interface.
+
+**Stop before implementing the full Mekoros-style verification engine.** Present the catalog and approval functionality for review first.
+
+## Definition of success
+
+The administrator can open AI Chavrusa, browse Sefaria's actual library, search for sefarim in Hebrew or English, approve individual works or categories, save those choices, and confirm that only approved sources are available to the application's source-retrieval system.
+
+The resulting architecture must be ready for a later citation-verification engine without requiring a redesign of the approval system.

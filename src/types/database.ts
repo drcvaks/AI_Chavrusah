@@ -54,6 +54,7 @@ export type Database = {
           topic: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           context_type?: string
           daf?: string | null
@@ -92,19 +93,231 @@ export type Database = {
           },
         ]
       }
+      library_approval_events: {
+        Row: {
+          admin_id: string | null
+          admin_name: string
+          approved: boolean
+          created_at: string
+          id: string
+          revision: number
+          work_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id?: string | null
+          admin_name: string
+          approved: boolean
+          created_at?: string
+          id?: string
+          revision: number
+          work_id: string
+        }
+        Update: {
+          admin_id?: string | null
+          admin_name?: string
+          approved?: boolean
+          created_at?: string
+          id?: string
+          revision?: number
+          work_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_approval_events_admin_id_fkey"
+            columns: ["admin_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_approval_events_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "library_works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      library_categories: {
+        Row: {
+          active: boolean
+          he_title: string
+          key: string
+          parent_key: string | null
+          path: string[]
+          position: number
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          he_title?: string
+          key: string
+          parent_key?: string | null
+          path: string[]
+          position: number
+          title: string
+        }
+        Update: {
+          active?: boolean
+          he_title?: string
+          key?: string
+          parent_key?: string | null
+          path?: string[]
+          position?: number
+          title?: string
+        }
+        Relationships: []
+      }
+      library_memberships: {
+        Row: {
+          category_key: string
+          work_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_key: string
+          work_id: string
+        }
+        Update: {
+          category_key?: string
+          work_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_memberships_category_key_fkey"
+            columns: ["category_key"]
+            isOneToOne: false
+            referencedRelation: "library_categories"
+            referencedColumns: ["key"]
+          },
+          {
+            foreignKeyName: "library_memberships_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "library_works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      library_sync_runs: {
+        Row: {
+          admin_id: string | null
+          id: string
+          new_count: number
+          new_titles: NonNullable<Json>
+          removed_count: number
+          synced_at: string
+          work_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id?: string | null
+          id?: string
+          new_count: number
+          new_titles: NonNullable<Json>
+          removed_count: number
+          synced_at?: string
+          work_count: number
+        }
+        Update: {
+          admin_id?: string | null
+          id?: string
+          new_count?: number
+          new_titles?: NonNullable<Json>
+          removed_count?: number
+          synced_at?: string
+          work_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_sync_runs_admin_id_fkey"
+            columns: ["admin_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      library_works: {
+        Row: {
+          active: boolean
+          authors: NonNullable<Json>
+          current_approval_id: string | null
+          first_seen_at: string
+          he_title: string
+          id: string
+          index_metadata: Json | null
+          metadata: NonNullable<Json>
+          metadata_fetched_at: string | null
+          paths: NonNullable<Json>
+          policy_category_keys: string[]
+          synced_at: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          authors?: NonNullable<Json>
+          current_approval_id?: string | null
+          first_seen_at?: string
+          he_title?: string
+          id?: string
+          index_metadata?: Json | null
+          metadata: NonNullable<Json>
+          metadata_fetched_at?: string | null
+          paths: NonNullable<Json>
+          policy_category_keys: string[]
+          synced_at?: string
+          title: string
+        }
+        Update: {
+          active?: boolean
+          authors?: NonNullable<Json>
+          current_approval_id?: string | null
+          first_seen_at?: string
+          he_title?: string
+          id?: string
+          index_metadata?: Json | null
+          metadata?: NonNullable<Json>
+          metadata_fetched_at?: string | null
+          paths?: NonNullable<Json>
+          policy_category_keys?: string[]
+          synced_at?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_approval_same_work"
+            columns: ["id", "current_approval_id"]
+            isOneToOne: false
+            referencedRelation: "library_approval_events"
+            referencedColumns: ["work_id", "id"]
+          },
+          {
+            foreignKeyName: "library_current_approval"
+            columns: ["current_approval_id"]
+            isOneToOne: false
+            referencedRelation: "library_approval_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           created_at: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           session_id: string
           speaker: string
           text: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           session_id: string
           speaker: string
           text: string
@@ -112,7 +325,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           session_id?: string
           speaker?: string
           text?: string
@@ -136,6 +349,7 @@ export type Database = {
           verification_status: string
           why_central: string
         }
+        ComputedFields: never
         Insert: {
           note_id: string
           rank: number
@@ -175,6 +389,7 @@ export type Database = {
           facet_value: string
           note_id: string
         }
+        ComputedFields: never
         Insert: {
           facet_type: string
           facet_value: string
@@ -200,6 +415,7 @@ export type Database = {
           note_id: string
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           note_id: string
           session_id: string
@@ -232,6 +448,7 @@ export type Database = {
           source_hit_id: string
           usage_type: string
         }
+        ComputedFields: never
         Insert: {
           claim_locator?: string | null
           note_version_id: string
@@ -276,6 +493,7 @@ export type Database = {
           title_snapshot: string
           version_number: number
         }
+        ComputedFields: never
         Insert: {
           author_display_name: string
           author_thesis_snapshot: string
@@ -339,6 +557,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           author_display_name: string
           author_thesis: string
@@ -385,6 +604,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           default_depth_mode?: Database["public"]["Enums"]["learning_depth_mode"]
@@ -413,6 +633,7 @@ export type Database = {
           session_id: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -468,6 +689,7 @@ export type Database = {
           user_id: string
           version_key: string
         }
+        ComputedFields: never
         Insert: {
           confirmed_at?: string
           expires_at: string
@@ -526,10 +748,12 @@ export type Database = {
           id: string
           is_mock: boolean
           language: string
+          library_approval_id: string | null
+          library_work_id: string | null
           policy_decision: string
-          policy_rule_id: string
-          policy_snapshot: Json
-          provenance_metadata: Json
+          policy_rule_id: string | null
+          policy_snapshot: NonNullable<Json>
+          provenance_metadata: NonNullable<Json>
           provider: string
           retrieved_at: string
           retrieved_text: string
@@ -541,6 +765,7 @@ export type Database = {
           version_title: string
           work_key: string
         }
+        ComputedFields: never
         Insert: {
           author_keys: string[]
           authorization_id?: string | null
@@ -550,10 +775,12 @@ export type Database = {
           id?: string
           is_mock: boolean
           language: string
+          library_approval_id?: string | null
+          library_work_id?: string | null
           policy_decision: string
-          policy_rule_id: string
-          policy_snapshot: Json
-          provenance_metadata: Json
+          policy_rule_id?: string | null
+          policy_snapshot: NonNullable<Json>
+          provenance_metadata: NonNullable<Json>
           provider: string
           retrieved_at?: string
           retrieved_text: string
@@ -574,10 +801,12 @@ export type Database = {
           id?: string
           is_mock?: boolean
           language?: string
+          library_approval_id?: string | null
+          library_work_id?: string | null
           policy_decision?: string
-          policy_rule_id?: string
-          policy_snapshot?: Json
-          provenance_metadata?: Json
+          policy_rule_id?: string | null
+          policy_snapshot?: NonNullable<Json>
+          provenance_metadata?: NonNullable<Json>
           provider?: string
           retrieved_at?: string
           retrieved_text?: string
@@ -591,10 +820,31 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "source_hit_library_authority"
+            columns: ["library_work_id", "library_approval_id"]
+            isOneToOne: false
+            referencedRelation: "library_approval_events"
+            referencedColumns: ["work_id", "id"]
+          },
+          {
             foreignKeyName: "source_hits_authorization_id_fkey"
             columns: ["authorization_id"]
             isOneToOne: false
             referencedRelation: "source_authorizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "source_hits_library_approval_id_fkey"
+            columns: ["library_approval_id"]
+            isOneToOne: false
+            referencedRelation: "library_approval_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "source_hits_library_work_id_fkey"
+            columns: ["library_work_id"]
+            isOneToOne: false
+            referencedRelation: "library_works"
             referencedColumns: ["id"]
           },
           {
@@ -639,6 +889,7 @@ export type Database = {
           state: string
           supersedes_rule_id: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           admin_display_name: string
@@ -708,7 +959,77 @@ export type Database = {
         Args: { p_session_id: string; p_source_key: string }
         Returns: string
       }
-      is_global_admin: { Args: never; Returns: boolean }
+      is_global_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      library_available: { Args: Record<PropertyKey, never>; Returns: Json }
+      library_category_selection: {
+        Args: { p_category: string }
+        Returns: Json
+      }
+      library_decide: {
+        Args: {
+          p_actor: string
+          p_session: string
+          p_version?: string
+          p_work: string
+        }
+        Returns: Json
+      }
+      library_import: {
+        Args: { p_actor: string; p_catalog: Json }
+        Returns: Json
+      }
+      library_metadata: {
+        Args: { p_actor: string; p_id: string; p_metadata: Json }
+        Returns: undefined
+      }
+      library_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      library_page: {
+        Args: {
+          p_category?: string
+          p_offset?: number
+          p_query?: string
+          p_status?: string
+        }
+        Returns: Json
+      }
+      library_publish: {
+        Args: {
+          p_actor: string
+          p_data: Json
+          p_session: string
+          p_work: string
+        }
+        Returns: Json
+      }
+      library_save: {
+        Args: { p_changes: Json; p_expected_revision: number }
+        Returns: undefined
+      }
+      library_sync_batch: {
+        Args: {
+          p_actor: string
+          p_run: string
+          p_sequence: number
+          p_works: Json
+        }
+        Returns: undefined
+      }
+      library_sync_cancel: {
+        Args: { p_actor: string; p_run: string }
+        Returns: undefined
+      }
+      library_sync_commit: {
+        Args: { p_actor: string; p_count: number; p_run: string }
+        Returns: Json
+      }
+      library_sync_start: {
+        Args: { p_actor: string; p_categories: Json }
+        Returns: string
+      }
+      library_work_server: {
+        Args: { p_actor: string; p_admin_only?: boolean; p_id: string }
+        Returns: Json
+      }
       manage_source_policy: {
         Args: {
           p_expected_revision: number
@@ -780,7 +1101,10 @@ export type Database = {
         }
         Returns: Json
       }
-      source_policy_configuration: { Args: never; Returns: Json }
+      source_policy_configuration: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "USER" | "GLOBAL_ADMIN"

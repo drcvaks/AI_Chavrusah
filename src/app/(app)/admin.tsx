@@ -1,4 +1,4 @@
-import { Redirect, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useAuth } from '../../providers/AuthProvider';
@@ -36,6 +36,7 @@ export default function Admin() {
   }
   if (!isAdmin) return <Redirect href="/" />;
   return <Screen><Eyebrow>GLOBAL ADMIN</Eyebrow><Heading>Source stewardship.</Heading>
+    <Button title="Open Source Library" onPress={() => router.push('/source-library')} />
     <Paragraph>Any matching EXCLUDED rule wins. Otherwise: version, work, author, then category; a more specific category wins within that level. No matching rule means deny.</Paragraph>
     <Card><SectionTitle>{editing ? 'Edit rule' : 'Create rule'}</SectionTitle>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{sourceScopes.map((value) => <Choice key={value} label={value} selected={scope === value} disabled={busy || !!editing} onPress={() => setScope(value)} />)}</View>
