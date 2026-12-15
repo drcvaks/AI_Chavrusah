@@ -6,7 +6,14 @@ export interface LibraryPage { total: number; revision: number; works: LibraryWo
 export type LibraryStatus = 'ALL' | 'APPROVED' | 'UNAPPROVED' | 'REVIEW';
 export interface Selection { id: string; approved: boolean; category_keys: string[] }
 export interface DraftSelection extends Selection { next: boolean }
-export interface Edition { versionTitle: string; language: string; languageFamilyName: string; license: string; versionSource: string }
+export interface Edition { versionTitle: string; language: string; languageFamilyName: string; license: string; versionSource: string; version_key?: string; allowed?: boolean; preferred?: boolean; hebrewTitle?: string; notes?: string }
+export interface EditionChoice extends Edition { version_key: string; allowed: boolean; preferred: boolean }
+export interface ContentSection { label: string; reference: string; sample: string; segments: number; children: ContentSection[] }
+export interface WorkInspection { metadata: Record<string, unknown>; contents: ContentSection[]; revision: number; editions: EditionChoice[] }
+export interface AdminPreview { reference: string; text: string; version_title: string; language: string; purpose: string; approved_evidence: false; provenance: Record<string, unknown> }
+export function preferredEdition(editions: Edition[]) {
+  return editions.find(e => e.preferred && e.languageFamilyName === 'hebrew') ?? editions.find(e => e.preferred && e.languageFamilyName === 'english') ?? editions.find(e => e.preferred) ?? editions[0] ?? null;
+}
 export function selectionCounts(category: LibraryCategory, changes: Record<string, DraftSelection>) {
   return category.approved + Object.values(changes).filter(c => c.category_keys.includes(category.key)).reduce((n, c) => n + Number(c.next) - Number(c.approved), 0);
 }

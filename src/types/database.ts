@@ -170,6 +170,107 @@ export type Database = {
         }
         Relationships: []
       }
+      library_edition_events: {
+        Row: {
+          admin_id: string | null
+          admin_name: string
+          allowed: boolean
+          created_at: string
+          id: string
+          preferred: boolean
+          revision: number
+          version_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id?: string | null
+          admin_name: string
+          allowed: boolean
+          created_at?: string
+          id?: string
+          preferred?: boolean
+          revision: number
+          version_key: string
+        }
+        Update: {
+          admin_id?: string | null
+          admin_name?: string
+          allowed?: boolean
+          created_at?: string
+          id?: string
+          preferred?: boolean
+          revision?: number
+          version_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_edition_events_admin_id_fkey"
+            columns: ["admin_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_edition_events_version_key_fkey"
+            columns: ["version_key"]
+            isOneToOne: false
+            referencedRelation: "library_editions"
+            referencedColumns: ["version_key"]
+          },
+        ]
+      }
+      library_editions: {
+        Row: {
+          active: boolean
+          current_selection_id: string | null
+          fetched_at: string
+          language: string
+          language_family: string
+          metadata: NonNullable<Json>
+          version_key: string
+          version_title: string
+          work_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          current_selection_id?: string | null
+          fetched_at?: string
+          language: string
+          language_family: string
+          metadata: NonNullable<Json>
+          version_key: string
+          version_title: string
+          work_id: string
+        }
+        Update: {
+          active?: boolean
+          current_selection_id?: string | null
+          fetched_at?: string
+          language?: string
+          language_family?: string
+          metadata?: NonNullable<Json>
+          version_key?: string
+          version_title?: string
+          work_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "edition_current_selection"
+            columns: ["version_key", "current_selection_id"]
+            isOneToOne: false
+            referencedRelation: "library_edition_events"
+            referencedColumns: ["version_key", "id"]
+          },
+          {
+            foreignKeyName: "library_editions_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "library_works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       library_memberships: {
         Row: {
           category_key: string
@@ -960,6 +1061,10 @@ export type Database = {
         Returns: string
       }
       is_global_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      library_allowed_editions: {
+        Args: { p_actor: string; p_session: string; p_work: string }
+        Returns: Json
+      }
       library_available: { Args: Record<PropertyKey, never>; Returns: Json }
       library_category_selection: {
         Args: { p_category: string }
@@ -972,6 +1077,10 @@ export type Database = {
           p_version?: string
           p_work: string
         }
+        Returns: Json
+      }
+      library_edition_config: {
+        Args: { p_actor: string; p_work: string }
         Returns: Json
       }
       library_import: {
@@ -992,6 +1101,10 @@ export type Database = {
         }
         Returns: Json
       }
+      library_preview_permitted: {
+        Args: { p_actor: string; p_version: string; p_work: string }
+        Returns: boolean
+      }
       library_publish: {
         Args: {
           p_actor: string
@@ -1001,8 +1114,16 @@ export type Database = {
         }
         Returns: Json
       }
+      library_register_editions: {
+        Args: { p_actor: string; p_editions: Json; p_work: string }
+        Returns: undefined
+      }
       library_save: {
         Args: { p_changes: Json; p_expected_revision: number }
+        Returns: undefined
+      }
+      library_save_editions: {
+        Args: { p_choices: Json; p_expected_revision: number; p_work: string }
         Returns: undefined
       }
       library_sync_batch: {
@@ -1025,6 +1146,10 @@ export type Database = {
       library_sync_start: {
         Args: { p_actor: string; p_categories: Json }
         Returns: string
+      }
+      library_tree_works: {
+        Args: { p_category: string; p_offset?: number }
+        Returns: Json
       }
       library_work_server: {
         Args: { p_actor: string; p_admin_only?: boolean; p_id: string }

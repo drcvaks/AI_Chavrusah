@@ -20,7 +20,11 @@ export async function resolveReference(fetcher: Fetcher, reference: string, titl
 }
 export async function getVersions(fetcher: Fetcher, title: string) {
   const value = await fetcher('/api/texts/versions/' + encodeURIComponent(title)); if (!Array.isArray(value)) throw new Error('Invalid edition metadata.');
-  return value.map(v => { const item = record(v); return { versionTitle: required(item.versionTitle), language: required(item.language), languageFamilyName: typeof item.languageFamilyName === 'string' ? item.languageFamilyName : item.language === 'he' ? 'hebrew' : item.language === 'en' ? 'english' : String(item.language), license: typeof item.license === 'string' ? item.license : 'Unspecified', versionSource: typeof item.versionSource === 'string' ? item.versionSource : '', isPrimary: item.isPrimary === true }; });
+  return value.map(v => { const item = record(v); return { versionTitle: required(item.versionTitle), language: required(item.language), languageFamilyName: typeof item.languageFamilyName === 'string' ? item.languageFamilyName : item.language === 'he' ? 'hebrew' : item.language === 'en' ? 'english' : String(item.language), license: typeof item.license === 'string' ? item.license : 'Unspecified', versionSource: typeof item.versionSource === 'string' ? item.versionSource : '', isPrimary: item.isPrimary === true, hebrewTitle: typeof item.versionTitleInHebrew === 'string' ? item.versionTitleInHebrew : '', notes: typeof item.versionNotes === 'string' ? item.versionNotes.slice(0, 4000) : '' }; });
+}
+export const versionHash = async (value: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))].map(b => b.toString(16).padStart(2, '0')).join('');
+export async function identifyEditions(workId: string, versions: Awaited<ReturnType<typeof getVersions>>) {
+  return Promise.all(versions.map(async edition => ({ ...edition, version_key: 'sefaria:version:' + await versionHash(JSON.stringify([workId, edition.language, edition.versionTitle])) })));
 }
 export async function fetchExactText(fetcher: Fetcher, reference: string, title: string, edition: Awaited<ReturnType<typeof getVersions>>[number]) {
   const path = '/api/v3/texts/' + encodeURIComponent(reference) + '?version=' + encodeURIComponent(edition.languageFamilyName + '|' + edition.versionTitle) + '&fill_in_missing_segments=0';

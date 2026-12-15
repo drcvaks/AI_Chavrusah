@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Text } from 'react-native';
 import { availableWorks, editions, retrieveLibrary } from '../../../../services/library';
 import { getSourceHistory, reopenSource } from '../../../../services/sources';
-import type { Edition } from '../../../../domain/library';
+import { preferredEdition, type Edition } from '../../../../domain/library';
 import type { SourceHit, SavedSource } from '../../../../domain/sources';
 import { messageOf } from '../../../../services/auth/controller';
 import { Button, Card, colors, Eyebrow, Field, Heading, Notice, Paragraph, Screen } from '../../../../components/ui';
@@ -29,10 +29,12 @@ export default function SefariaSources() {
     <Button title="Recheck approved library" secondary disabled={busy} onPress={() => setReload(x => x + 1)} />
     {error && <Notice error>{error}</Notice>}
     <Field label="Find an approved work" value={query} onChangeText={setQuery} />
-    <Paragraph>{works.length} selected works available before edition checks. Showing up to 20 matches; narrow your search.</Paragraph>
-    {!works.length && <Notice>No works are available yet. The administrator can select works in Source Library.</Notice>}
-    {filtered.slice(0, 20).map(w => <Choice key={w.id} label={`${w.title} · ${w.he_title}`} selected={workId === w.id} disabled={busy} onPress={() => { void act(async () => { setWorkId(w.id); setVersions([]); setEdition(null); setShowEditions(true); setEditionQuery(''); setEditionOffset(0); setReference(''); setVersions(await editions(w.id, id)); }); }} />)}
-    {selected && <Card><SectionTitle>{selected.title}</SectionTitle><Paragraph>Select an exact edition. Language and license are provided by Sefaria; approval does not change the edition’s license.</Paragraph>
+    <Paragraph>{works.length} approved works with allowed editions. Showing up to 20 matches; narrow your search.</Paragraph>
+    {!works.length && <Notice>No works are available yet. The administrator must select works and their allowed editions in Source Library.</Notice>}
+    {filtered.slice(0, 20).map(w => <Choice key={w.id} label={`${w.title} · ${w.he_title}`} selected={workId === w.id} disabled={busy} onPress={() => { void act(async () => { setWorkId(w.id); setVersions([]); setEdition(null); setShowEditions(false); setEditionQuery(''); setEditionOffset(0); setReference(''); const allowed = await editions(w.id, id); setVersions(allowed); setEdition(preferredEdition(allowed)); }); }} />)}
+    {selected && <Card><SectionTitle>{selected.title}</SectionTitle><Paragraph>Only administrator-selected editions appear here. The preferred Hebrew text is selected first; use the English default below to switch to translation.</Paragraph>
+      {!busy && !versions.length && <Notice>No editions are currently available under the source policy. Recheck the library or ask the administrator to select editions.</Notice>}
+      {versions.filter(v => v.preferred).map(v => <Button key={v.version_key ?? v.versionTitle} title={`Default ${v.languageFamilyName}`} secondary disabled={busy || edition === v} onPress={() => { setEdition(v); setHit(null); setShowEditions(false); }} />)}
       {edition && <><Paragraph>{edition.versionTitle} · {edition.languageFamilyName} · {edition.license}</Paragraph><Button title={showEditions ? 'Hide edition choices' : 'Change edition'} secondary disabled={busy} onPress={() => setShowEditions(x => !x)} /></>}
       {showEditions && <><Field label="Filter editions by title or language" value={editionQuery} onChangeText={text => { setEditionQuery(text); setEditionOffset(0); }} />
       <Paragraph>{matchingEditions.length} matching editions · showing up to 12</Paragraph>

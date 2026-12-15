@@ -48,6 +48,11 @@ select is((public.library_page('SQL CATALOG C',null,'REVIEW')->>'total')::intege
 reset role;
 select is((select a.approved from public.library_works w join public.library_approval_events a on a.id=w.current_approval_id where w.id=(select c from library_state)),false,'Reviewed without approval stays unapproved');
 select throws_ok($q$select public.library_decide('40000000-0000-0000-0000-000000000001','41000000-0000-0000-0000-000000000001',(select a from library_state))$q$,'42501','Session unavailable','Other learner cannot borrow session');
+select public.library_register_editions('40000000-0000-0000-0000-000000000001',(select a from library_state),'[{"version_key":"sql:catalog:edition","versionTitle":"Synthetic fixture edition","language":"en","languageFamilyName":"english"}]');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000001',true);
+select public.library_save_editions((select a from library_state),(public.library_overview()->>'revision')::bigint,'[{"version_key":"sql:catalog:edition","allowed":true,"preferred":true}]');
+reset role;
 update library_state set hit=(public.library_publish('40000000-0000-0000-0000-000000000002','41000000-0000-0000-0000-000000000001',a,
  jsonb_build_object('title','SQL CATALOG A','canonical_ref','SQL CATALOG A:1','source_key','sql:catalog:a','version_key','sql:catalog:edition','version_title','Synthetic fixture edition','language','en','text','SYNTHETIC SQL TEST ONLY; NOT TORAH','provenance','{}'::jsonb))->>'id')::uuid;
 select ok((select library_approval_id is not null and policy_rule_id is null from source_hits where id=(select hit from library_state)),'Accepted hit retains positive authorizing event');

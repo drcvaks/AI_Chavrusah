@@ -33,7 +33,7 @@ $assert$;`);
   console.log(`PASS: ${testFile}: ${count} database assertions; all fixtures rolled back.`);
   }
 } catch (error) {
-  console.error(error.stderr?.toString() || error.message);
+  console.error([error.stderr?.toString(), error.stdout?.toString()].filter(Boolean).join('\n') || error.message);
   process.exitCode = 1;
 } finally {
   const resolved = realpathSync(directory);

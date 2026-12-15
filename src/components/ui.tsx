@@ -4,10 +4,10 @@ import type { PropsWithChildren } from 'react';
 
 export const colors = { paper: '#F7F4ED', ink: '#152F36', muted: '#596B6C', line: '#DADFD7', white: '#FFFFFF', accent: '#A87739', error: '#9C3131' };
 
-export function Screen({ children }: PropsWithChildren) {
+export function Screen({ children, maxWidth = 640 }: PropsWithChildren<{ maxWidth?: number }>) {
   return <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
     <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-      <View style={styles.content}>{children}</View>
+      <View style={[styles.content, { maxWidth }]}>{children}</View>
     </ScrollView>
   </SafeAreaView>;
 }
@@ -19,7 +19,7 @@ export function Notice({ children, error = false }: PropsWithChildren<{ error?: 
   return <Text accessibilityRole="alert" style={[styles.notice, error && { color: colors.error }]}>{children}</Text>;
 }
 export function Button({ title, onPress, disabled = false, secondary = false }: { title: string; onPress: () => void; disabled?: boolean; secondary?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+  return <Pressable accessibilityRole="button" aria-disabled={disabled} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
     style={({ pressed }) => [styles.button, secondary && styles.secondary, (disabled || pressed) && { opacity: 0.65 }]}>
     <Text style={[styles.buttonLabel, secondary && { color: colors.ink }]}>{title}</Text>
   </Pressable>;

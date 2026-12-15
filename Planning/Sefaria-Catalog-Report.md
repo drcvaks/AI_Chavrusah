@@ -1,5 +1,7 @@
 # Sefaria catalog and approval delivery
 
+This records the December 8 delivery. Current browser, administrator samples and mandatory edition/default selection are documented in [the December 14 follow-up](Library-Browser-and-Editions-Report.md).
+
 December 8, 2026. Catalog-first Milestone 4 increment delivered for owner review. Existing authentication, sessions, notes, mock policies and private saved evidence are preserved. No AI, voice or full citation-verification engine was added.
 
 ## What you can use

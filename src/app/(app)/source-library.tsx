@@ -1,71 +1,116 @@
 import { Redirect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../../providers/AuthProvider';
-import { categorySelection, inspectWork, libraryOverview, libraryPage, saveLibrary, syncLibrary } from '../../services/library';
-import { selectionCounts, type DraftSelection, type LibraryOverview, type LibraryPage, type LibraryStatus, type LibraryWork } from '../../domain/library';
-import { plainText } from '../../../supabase/functions/_shared/library/catalog';
+import { categorySelection, libraryOverview, libraryPage, saveLibrary, syncLibrary, treeWorks } from '../../services/library';
+import { selectionCounts, type DraftSelection, type LibraryCategory, type LibraryOverview, type LibraryPage, type LibraryStatus, type LibraryWork } from '../../domain/library';
 import { Button, Card, colors, Eyebrow, Field, Heading, Notice, Paragraph, Screen } from '../../components/ui';
 import { Choice, SectionTitle } from '../../components/learning-ui';
+import { LibraryInspector } from '../../components/LibraryInspector';
 import { messageOf } from '../../services/auth/controller';
-function names(value: unknown): string { return Array.isArray(value) ? value.map(x => typeof x === 'string' ? x : x && typeof x === 'object' ? [x.en, x.he].filter(Boolean).join(' · ') : '').filter(Boolean).join(', ') : ''; }
-function structure(value: unknown, depth = 0): string[] { if (!value || typeof value !== 'object' || depth > 12) return []; const node = value as Record<string, unknown>; return [`${'  '.repeat(depth)}${node.title || node.key || (node.default ? 'Main text' : '')}${Array.isArray(node.sectionNames) ? ': ' + node.sectionNames.join(' → ') : ''}`, ...(Array.isArray(node.nodes) ? node.nodes.flatMap(child => structure(child, depth + 1)) : [])]; }
+
 export default function SourceLibrary() {
-  const { isAdmin } = useAuth(); const [overview, setOverview] = useState<LibraryOverview | null>(null); const [page, setPage] = useState<LibraryPage | null>(null);
-  const [query, setQuery] = useState(''); const [category, setCategory] = useState<string | null>(null); const [status, setStatus] = useState<LibraryStatus>('ALL'); const [offset, setOffset] = useState(0);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({}); const [changes, setChanges] = useState<Record<string, DraftSelection>>({});
-  const [busy, setBusy] = useState(false); const [loading, setLoading] = useState(false); const [reload, setReload] = useState(0); const [error, setError] = useState<string | null>(null); const [notice, setNotice] = useState<string | null>(null);
-  const [detail, setDetail] = useState<{ work: LibraryWork; metadata: Record<string, unknown> } | null>(null);
-  const loadOverview = useCallback(async () => { const value = await libraryOverview(); setOverview(value); return value; }, []);
-  useEffect(() => { let active = true; if (isAdmin) void libraryOverview().then(value => { if (active) setOverview(value); }).catch(e => { if (active) setError(messageOf(e)); }); return () => { active = false; }; }, [isAdmin]);
+  const { isAdmin } = useAuth(); const { width, height } = useWindowDimensions(); const wide = width >= 1000;
+  const [overview, setOverview] = useState<LibraryOverview | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [branches, setBranches] = useState<Record<string, LibraryPage>>({});
+  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const generation = useRef(0);
+  const [query, setQuery] = useState(''); const [status, setStatus] = useState<LibraryStatus>('ALL'); const [offset, setOffset] = useState(0);
+  const [results, setResults] = useState<LibraryPage | null>(null); const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState<LibraryWork | null>(null); const [mobileDetail, setMobileDetail] = useState(false);
+  const [changes, setChanges] = useState<Record<string, DraftSelection>>({}); const [editionDirty, setEditionDirty] = useState(false);
+  const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null); const [notice, setNotice] = useState<string | null>(null); const [reload, setReload] = useState(0);
+  const dirty = Object.keys(changes).length; const searching = !!query.trim() || status !== 'ALL';
+  const reportDirty = useCallback((value: boolean) => setEditionDirty(value), []);
+  useEffect(() => { let active = true; if (isAdmin) void libraryOverview().then(data => { if (active) setOverview(data); }).catch(e => { if (active) setError(messageOf(e)); }); return () => { active = false; }; }, [isAdmin]);
   useEffect(() => {
-    if (!isAdmin) return; let active = true;
-    const timer = setTimeout(() => { setLoading(true); void libraryPage(query.trim(), category, status, offset).then(data => { if (active) setPage(previous => !previous || data.revision >= previous.revision ? data : previous); }).catch(e => { if (active) setError(messageOf(e)); }).finally(() => { if (active) setLoading(false); }); }, 250);
+    if (!isAdmin || !searching) return; let active = true;
+    const timer = setTimeout(() => { setLoading(true); void libraryPage(query.trim(), null, status, offset).then(data => { if (active) setResults(data); }).catch(e => { if (active) setError(messageOf(e)); }).finally(() => { if (active) setLoading(false); }); }, 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [isAdmin, query, category, status, offset, reload]);
-  const visibleCategories = useMemo(() => overview?.categories.filter(c => c.path.slice(0, -1).every((_, i) => expanded[JSON.stringify(c.path.slice(0, i + 1))])) ?? [], [overview, expanded]);
-  const dirty = Object.keys(changes).length;
-  async function act(fn: () => Promise<void>) { setBusy(true); setError(null); setNotice(null); try { await fn(); } catch (e) { setError(messageOf(e)); } finally { setBusy(false); } }
-  function toggle(work: LibraryWork) { const next = !(changes[work.id]?.next ?? work.approved); setChanges(previous => { const result = { ...previous }; if (next === work.approved) delete result[work.id]; else result[work.id] = { id: work.id, approved: work.approved, category_keys: work.category_keys, next }; return result; }); }
-  async function bulk(key: string, next: boolean) { const selected = await categorySelection(key); setChanges(previous => { const result = { ...previous }; for (const work of selected) { if (work.approved === next) delete result[work.id]; else result[work.id] = { ...work, next }; } return result; }); setNotice(`${selected.length} current works in this category selected for ${next ? 'approval' : 'removal'}. Save to apply. Future works are not included.`); }
+  }, [isAdmin, searching, query, status, offset, reload]);
+  async function act(operation: () => Promise<void>) { setBusy(true); setError(null); setNotice(null); try { await operation(); } catch (e) { setError(messageOf(e)); } finally { setBusy(false); } }
+  async function refresh() {
+    const currentGeneration = ++generation.current;
+    const [next, pages] = await Promise.all([libraryOverview(), Promise.all(Object.keys(expanded).filter(key => expanded[key]).map(async key => [key, await treeWorks(key)] as const))]);
+    if (generation.current === currentGeneration) { setOverview(next); setBranches(Object.fromEntries(pages)); const updated = pages.flatMap(([, page]) => page.works).find(work => work.id === selected?.id); if (updated) setSelected(updated); setReload(x => x + 1); }
+  }
+  async function expand(category: LibraryCategory) {
+    const next = !expanded[category.key]; setExpanded(current => ({ ...current, [category.key]: next }));
+    if (next && !branches[category.key]) {
+      const current = generation.current; setPending(p => ({ ...p, [category.key]: true }));
+      try { const page = await treeWorks(category.key); if (current === generation.current) setBranches(p => ({ ...p, [category.key]: page })); }
+      catch (e) { setError(messageOf(e)); } finally { setPending(p => ({ ...p, [category.key]: false })); }
+    }
+  }
+  function select(work: LibraryWork) {
+    if (editionDirty && selected?.id !== work.id) { setError('Save or discard the edition choices before selecting another work.'); return; }
+    setSelected(work); setMobileDetail(true); setError(null);
+  }
+  function toggle(work: LibraryWork) {
+    const next = !(changes[work.id]?.next ?? work.approved);
+    setChanges(previous => { const copy = { ...previous }; if (next === work.approved) delete copy[work.id]; else copy[work.id] = { id: work.id, approved: work.approved, category_keys: work.category_keys, next }; return copy; });
+  }
+  async function bulk(category: LibraryCategory, next: boolean) {
+    const works = await categorySelection(category.key);
+    setChanges(previous => { const copy = { ...previous }; for (const work of works) { if (work.approved === next) delete copy[work.id]; else copy[work.id] = { ...work, next }; } return copy; });
+    setNotice(`${works.length} current works staged for ${next ? 'approval' : 'removal'}. Save work selections to apply. Editions are chosen separately for each work.`);
+  }
+  function workRow(work: LibraryWork) {
+    const approved = changes[work.id]?.next ?? work.approved;
+    return <View key={work.id} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 8, marginLeft: 12, borderRadius: 8, backgroundColor: selected?.id === work.id ? '#E9EFEB' : colors.white }}>
+      <Pressable accessibilityRole="checkbox" accessibilityLabel={`Approve ${work.title}`} aria-checked={approved} aria-disabled={busy || editionDirty} accessibilityState={{ checked: approved, disabled: busy || editionDirty }} disabled={busy || editionDirty} onPress={() => toggle(work)} style={{ padding: 8 }}><Text style={{ color: colors.ink, fontSize: 21 }}>{approved ? '☑' : '☐'}</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Inspect ${work.title}`} disabled={busy} onPress={() => select(work)} style={{ flex: 1, paddingVertical: 8 }}>
+        <Text style={{ color: colors.ink, fontSize: 15, fontWeight: selected?.id === work.id ? '700' : '500' }}>{work.title}</Text><Text style={{ color: colors.muted, fontSize: 14 }}>{work.he_title}</Text>
+        {work.excluded && <Text style={{ color: colors.error }}>Globally excluded</Text>}
+      </Pressable>
+    </View>;
+  }
+  function categoryNode(category: LibraryCategory, depth = 0): React.ReactNode {
+    const count = selectionCounts(category, changes); const checked = category.total && count === category.total ? true : count > 0 ? 'mixed' : false;
+    const open = !!expanded[category.key]; const page = branches[category.key];
+    return <View key={category.key} style={{ marginLeft: depth ? 12 : 0, gap: 4 }}>
+      <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', paddingVertical: 6 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${open ? 'Collapse' : 'Expand'} ${category.path.join(' / ')}`} disabled={busy} onPress={() => { void expand(category); }} style={{ padding: 8, minWidth: 32 }}><Text style={{ color: colors.ink, fontSize: 17 }}>{open ? '▾' : '▸'}</Text></Pressable>
+        <Pressable accessibilityRole="checkbox" accessibilityLabel={`Approve category ${category.path.join(' / ')}`} aria-checked={checked} aria-disabled={busy || editionDirty} accessibilityState={{ checked, disabled: busy || editionDirty }} disabled={busy || editionDirty} onPress={() => { void act(() => bulk(category, checked !== true)); }} style={{ padding: 5 }}><Text style={{ color: colors.ink, fontSize: 21 }}>{checked === true ? '☑' : checked === 'mixed' ? '▣' : '☐'}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Browse ${category.path.join(' / ')}`} disabled={busy} onPress={() => { void expand(category); }} style={{ flex: 1, paddingVertical: 6 }}><Text style={{ color: colors.ink, fontWeight: '600' }}>{category.title}</Text><Text style={{ color: colors.muted, fontSize: 12 }}>{category.he_title} · {count}/{category.total}</Text></Pressable>
+      </View>
+      {open && <View style={{ borderLeftWidth: 1, borderColor: colors.line, marginLeft: 12 }}>
+        {overview?.categories.filter(c => c.parent_key === category.key).map(c => categoryNode(c, depth + 1))}
+        {pending[category.key] && <Paragraph>Loading works…</Paragraph>}
+        {page?.works.map(workRow)}
+        {page && page.works.length < page.total && <Button title={`More works in ${category.title}`} secondary disabled={busy} onPress={() => { void act(async () => { const next = await treeWorks(category.key, page.works.length); setBranches(p => ({ ...p, [category.key]: { ...next, works: [...page.works, ...next.works] } })); }); }} />}
+      </View>}
+    </View>;
+  }
   if (!isAdmin) return <Redirect href="/" />;
-  return <Screen><Eyebrow>GLOBAL ADMIN · SEFARIA</Eyebrow><Heading>Source Library</Heading>
-    <Paragraph>Choose the works available to learning. Everything starts unapproved. Category selections include only the works currently in the catalog; new additions require your review.</Paragraph>
-    <Card><SectionTitle>{overview?.approved ?? 0} approved / {overview?.total ?? 0} works</SectionTitle>
-      <Paragraph>{overview?.sync ? `Catalog synced ${new Date(overview.sync.synced_at).toLocaleString()} · ${overview.sync.new_count} discovered · ${overview.sync.removed_count} unavailable` : 'No catalog imported yet.'}</Paragraph>
-      <Button title={busy ? 'Working…' : 'Synchronize Sefaria catalog'} disabled={busy || !!dirty} secondary onPress={() => { void act(async () => { const result = await syncLibrary(); await loadOverview(); setReload(x => x + 1); setNotice(`Catalog synchronized: ${result.work_count} works, ${result.new_count} newly discovered, ${result.removed_count} unavailable. New works remain unapproved.`); }); }} />
-      <Paragraph>{dirty} unsaved selection changes. Approval counts and filters reflect saved decisions; tree counts include your draft.</Paragraph>
-      <Button title="Save library selections" disabled={busy || !dirty || !overview} onPress={() => { void act(async () => { await saveLibrary(overview!.revision, Object.values(changes).map(c => ({ id: c.id, approved: c.next }))); const [nextOverview, nextPage] = await Promise.all([libraryOverview(), libraryPage(query.trim(), category, status, offset)]); setOverview(nextOverview); setPage(nextPage); setChanges({}); setReload(x => x + 1); setNotice('Library selections saved. Current policy applies to new and saved passages.'); }); }} />
-      <Button title="Discard draft and reload" secondary disabled={busy} onPress={() => { void act(async () => { await loadOverview(); setChanges({}); setDetail(null); setReload(x => x + 1); }); }} />
-    </Card>
+  const panelHeight = Math.max(460, height - 280);
+  return <Screen maxWidth={1480}>
+    <View style={{ gap: 8 }}><Eyebrow>GLOBAL ADMIN · SEFARIA</Eyebrow><Heading>Source Library</Heading><Paragraph>Browse on the left. Select a work to inspect its contents, sample editions, and choose the Hebrew texts and translations available to learners.</Paragraph></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+      <Text style={{ color: colors.ink, fontWeight: '600' }}>{overview?.approved ?? 0} / {overview?.total ?? 0} works approved · {dirty} unsaved work changes</Text>
+      <Button title="Save work selections" disabled={busy || !dirty || editionDirty || !overview} onPress={() => { void act(async () => { await saveLibrary(overview!.revision, Object.values(changes).map(c => ({ id: c.id, approved: c.next }))); if (selected) setSelected({ ...selected, approved: changes[selected.id]?.next ?? selected.approved }); setChanges({}); await refresh(); setNotice('Work selections saved. Choose allowed editions in the preview panel.'); }); }} />
+      <Button title="Reload library" secondary disabled={busy || editionDirty} onPress={() => { void act(async () => { await refresh(); setChanges({}); }); }} />
+      <Button title="Synchronize catalog" secondary disabled={busy || !!dirty || editionDirty} onPress={() => { void act(async () => { const result = await syncLibrary(); await refresh(); setNotice(`Synchronized ${result.work_count} works. ${result.new_count} new works remain unapproved.`); }); }} />
+    </View>
     {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
-    <Card><SectionTitle>Browse categories</SectionTitle><Button title="All categories" secondary disabled={busy} onPress={() => { setCategory(null); setOffset(0); }} />
-      {visibleCategories.map(c => { const count = selectionCounts(c, changes); const checked = count === c.total && c.total > 0 ? true : count > 0 ? 'mixed' : false; return <View key={c.key} style={{ marginLeft: Math.min((c.path.length - 1) * 12, 72), gap: 6, borderLeftWidth: 1, borderColor: colors.line, paddingLeft: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${expanded[c.key] ? 'Collapse' : 'Expand'} ${c.title}`} onPress={() => setExpanded(x => ({ ...x, [c.key]: !x[c.key] }))} style={{ minWidth: 40, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: colors.ink }}>{expanded[c.key] ? '▾' : '▸'}</Text></Pressable>
-          <Pressable accessibilityRole="checkbox" accessibilityLabel={`Approve category ${c.path.join(' / ')}`} accessibilityState={{ checked, disabled: busy }} disabled={busy} onPress={() => { void act(() => bulk(c.key, checked !== true)); }} style={{ minWidth: 32, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: colors.ink, fontSize: 21 }}>{checked === true ? '☑' : checked === 'mixed' ? '▣' : '☐'}</Text></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Browse ${c.path.join(' / ')}`} disabled={busy} onPress={() => { setCategory(c.key); setOffset(0); }} style={{ flex: 1, paddingVertical: 10 }}><Text style={{ color: colors.ink, fontWeight: category === c.key ? '700' : '400' }}>{c.title}{c.he_title ? ` · ${c.he_title}` : ''}{`\n`}{count} / {c.total} approved</Text></Pressable>
-        </View>
-      </View>; })}
-    </Card>
-    <Card><SectionTitle>Find a sefer</SectionTitle><Paragraph>{category ? JSON.parse(category).join(' / ') : 'Entire catalog'}</Paragraph>
-      <Field label="Search Hebrew or English title" value={query} editable={!busy} onChangeText={text => { setQuery(text); setOffset(0); }} maxLength={200} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(['ALL', 'APPROVED', 'UNAPPROVED', 'REVIEW'] as const).map(value => <Choice key={value} label={value === 'REVIEW' ? 'Needs review' : value.toLowerCase()} selected={status === value} disabled={busy} onPress={() => { setStatus(value); setOffset(0); }} />)}</View>
-      <Paragraph>{loading ? 'Searching catalog…' : `${page?.total ?? 0} matching works · showing ${page?.works.length ? offset + 1 : 0}–${offset + (page?.works.length ?? 0)}`}</Paragraph>
-    </Card>
-    {page?.works.map(work => <Card key={work.id}><Choice label={`Approve ${work.title}`} selected={changes[work.id]?.next ?? work.approved} disabled={busy || loading} onPress={() => toggle(work)} />
-      <SectionTitle>{work.title}</SectionTitle><Paragraph>{work.he_title}{`\n`}{work.paths.map(p => p.join(' / ')).join('\n')}</Paragraph>
-      <Paragraph>{work.approved ? 'APPROVED' : work.current_approval_id ? 'UNAPPROVED' : 'UNAPPROVED · NEEDS REVIEW'}{work.excluded ? ' · BLOCKED BY EXCLUSION' : ''}{changes[work.id] ? ` · unsaved ${changes[work.id].next ? 'approval' : 'removal'}` : ''}</Paragraph>
-      <Paragraph>{plainText(String(work.metadata.enShortDesc ?? ''))}</Paragraph>
-      <Button title={`Inspect ${work.title}`} secondary disabled={busy} onPress={() => { void act(async () => { setDetail({ work, metadata: await inspectWork(work.id) }); }); }} />
-      {!work.current_approval_id && !work.approved && <Button title={`Mark ${work.title} reviewed without approval`} secondary disabled={busy} onPress={() => setChanges(previous => ({ ...previous, [work.id]: { id: work.id, approved: false, category_keys: work.category_keys, next: false } }))} />}
-    </Card>)}
-    <View style={{ flexDirection: 'row', gap: 12 }}><Button title="Previous works" secondary disabled={busy || loading || offset === 0} onPress={() => setOffset(x => Math.max(0, x - 40))} /><Button title="Next works" secondary disabled={busy || loading || offset + 40 >= (page?.total ?? 0)} onPress={() => setOffset(x => x + 40)} /></View>
-    <Modal visible={!!detail} animationType="slide" onRequestClose={() => setDetail(null)}>{detail && <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 50, backgroundColor: colors.paper }}><Card><Button title="Close metadata" secondary onPress={() => setDetail(null)} /><SectionTitle>Metadata: {detail.work.title}</SectionTitle><Paragraph>{detail.work.he_title}{`\n`}Authors: {names(detail.metadata.authors ?? detail.work.authors) || 'Not supplied by Sefaria'}{`\n`}Base works: {names(detail.metadata.base_text_titles) || 'None listed'}</Paragraph>
-      <Paragraph>{plainText(String(detail.metadata.enDesc ?? detail.metadata.enShortDesc ?? 'No description supplied.'))}</Paragraph>
-      <SectionTitle>Structure</SectionTitle><Text selectable style={{ color: colors.ink, fontSize: 15, lineHeight: 25 }}>{structure(detail.metadata.schema).join('\n')}</Text>
-      <Paragraph>Other titles: {names(detail.metadata.titleVariants)}{`\n`}{names(detail.metadata.heTitleVariants)}</Paragraph>
-      <Paragraph>Advanced exclusion controls can use this exact work key:</Paragraph><Text selectable style={{ color: colors.ink }}>sefaria:work:{detail.work.id}</Text>
-    </Card></ScrollView>}</Modal>
+    {!wide && selected && <Button title={mobileDetail ? 'Back to library browser' : `Show ${selected.title}`} secondary onPress={() => setMobileDetail(x => !x)} />}
+    <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: 'flex-start', gap: 20 }}>
+      {(wide || !mobileDetail || !selected) && <Card style={{ width: wide ? 360 : '100%', padding: 16, gap: 12 }}>
+        <SectionTitle>Browse library</SectionTitle><Field label="Search Hebrew or English title" value={query} editable={!busy} onChangeText={value => { setQuery(value); setOffset(0); }} maxLength={200} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{(['ALL', 'APPROVED', 'UNAPPROVED', 'REVIEW'] as const).map(value => <Choice key={value} label={value === 'REVIEW' ? 'Needs review' : value.toLowerCase()} selected={status === value} disabled={busy} onPress={() => { setStatus(value); setOffset(0); }} />)}</View>
+        {searching && <Button title="Back to category tree" secondary onPress={() => { setQuery(''); setStatus('ALL'); setOffset(0); }} />}
+        <ScrollView nestedScrollEnabled style={{ maxHeight: wide ? panelHeight : 520 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6 }}>
+          {searching ? <>{loading && <Paragraph>Searching…</Paragraph>}<Paragraph>{results?.total ?? 0} matching works</Paragraph>{results?.works.map(workRow)}
+            <Button title="Previous matches" secondary disabled={loading || offset === 0} onPress={() => setOffset(x => Math.max(0, x - 40))} /><Button title="Next matches" secondary disabled={loading || offset + 40 >= (results?.total ?? 0)} onPress={() => setOffset(x => x + 40)} /></>
+            : overview?.categories.filter(c => !c.parent_key).map(c => categoryNode(c))}
+        </ScrollView>
+      </Card>}
+      {(wide || mobileDetail) && <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : '100%', minWidth: 0 }}>
+        <ScrollView nestedScrollEnabled style={wide ? { maxHeight: panelHeight + 240 } : undefined} contentContainerStyle={{ paddingBottom: 16 }} keyboardShouldPersistTaps="handled">
+          {selected ? <LibraryInspector key={`${selected.id}:${overview?.revision}`} work={selected} blocked={!!dirty || busy} onSaved={async () => { await refresh(); setNotice('Edition choices saved. Learners can use only the allowed editions.'); }} onDirty={reportDirty} onReview={() => setChanges(previous => ({ ...previous, [selected.id]: { id: selected.id, approved: false, category_keys: selected.category_keys, next: false } }))} /> : <Card><SectionTitle>Select a work</SectionTitle><Paragraph>Expand Tanakh → Torah to see Genesis, Exodus, Leviticus, Numbers and Deuteronomy. Select a name to show its preview here. Checkboxes control work approval; edition choices are saved separately.</Paragraph></Card>}
+        </ScrollView>
+      </View>}
+    </View>
   </Screen>;
 }

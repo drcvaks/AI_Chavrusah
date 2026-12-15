@@ -1,6 +1,7 @@
 import type { GatewayServices } from '../sources/handler.ts';
 import { normalizeCatalog, record, required } from './catalog.ts';
-import { fetchExactText, getVersions, resolveReference, type Fetcher } from './sefaria.ts';
+import { fetchExactText, getVersions, identifyEditions, resolveReference, type Fetcher } from './sefaria.ts';
+import { contentSections } from './contents.ts';
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -29,7 +30,7 @@ export function createLibraryHandler(services: GatewayServices, provider: Fetche
         } catch (error) { await rpc('library_sync_cancel', { p_actor: actor, p_run: run }).catch(() => {}); throw error; }
       }
       if (!uuid(body.work_id)) return json({ error: 'Select a catalog work.' }, 400);
-      const work = record(await rpc('library_work_server', { p_actor: actor, p_id: body.work_id, p_admin_only: body.action === 'detail' }));
+      const work = record(await rpc('library_work_server', { p_actor: actor, p_id: body.work_id, p_admin_only: ['detail', 'preview'].includes(String(body.action)) }));
       const title = required(work.title);
       if (body.action === 'detail') {
         let metadata = work.index_metadata;
@@ -39,12 +40,27 @@ export function createLibraryHandler(services: GatewayServices, provider: Fetche
           metadata = fresh;
           await rpc('library_metadata', { p_actor: actor, p_id: body.work_id, p_metadata: metadata });
         }
-        return json({ metadata });
+        const [shape, allEditions] = await Promise.all([provider('/api/shape/' + encodeURIComponent(title)), getVersions(provider, title)]);
+        await rpc('library_register_editions', { p_actor: actor, p_work: body.work_id, p_editions: await identifyEditions(String(work.id), allEditions) });
+        const configuration = record(await rpc('library_edition_config', { p_actor: actor, p_work: body.work_id }));
+        return json({ metadata, contents: contentSections(shape, record(metadata)), ...configuration });
+      }
+      if (body.action === 'preview') {
+        const configuration = record(await rpc('library_edition_config', { p_actor: actor, p_work: body.work_id }));
+        const version = Array.isArray(configuration.editions) ? configuration.editions.find(v => v.version_key === body.version_key) : null;
+        if (!version || typeof body.reference !== 'string' || body.reference.length > 300) return json({ error: 'Select an edition and exact sample reference.' }, 400);
+        const args = { p_actor: actor, p_work: body.work_id, p_version: version.version_key };
+        await rpc('library_preview_permitted', args);
+        const reference = await resolveReference(provider, body.reference, title);
+        const sample = await fetchExactText(provider, reference, title, version);
+        if (sample.text.length > 20000) return json({ error: 'Choose a smaller section for the sample.' }, 400);
+        await rpc('library_preview_permitted', args);
+        return json({ preview: { reference, text: sample.text, version_title: version.versionTitle, language: version.language, provenance: sample.provenance, purpose: 'ADMIN_REVIEW_ONLY', approved_evidence: false } });
       }
       if (!uuid(body.session_id)) return json({ error: 'Select your learning session.' }, 400);
       const decide = (version = '') => rpc('library_decide', { p_actor: actor, p_session: body.session_id, p_work: body.work_id, p_version: version });
       const initial = record(await decide()); if (initial.allowed !== true) return json({ error: 'Source is outside the currently approved library.', decision: initial }, 403);
-      if (body.action === 'versions') return json({ versions: await getVersions(provider, title) });
+      if (body.action === 'versions') return json({ versions: await rpc('library_allowed_editions', { p_actor: actor, p_session: body.session_id, p_work: body.work_id }) });
       if (body.action !== 'retrieve' || typeof body.reference !== 'string' || body.reference.length > 300 || !body.reference.trim() || typeof body.version_title !== 'string' || body.version_title.length > 1000) return json({ error: 'Select an exact reference and edition.' }, 400);
       const versions = await getVersions(provider, title);
       const edition = versions.find(v => v.versionTitle === body.version_title && v.language === body.language);
