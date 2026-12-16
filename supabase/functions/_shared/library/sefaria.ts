@@ -18,6 +18,11 @@ export async function resolveReference(fetcher: Fetcher, reference: string, titl
   if (name.is_ref !== true || name.is_book === true || name.index !== title || typeof name.ref !== 'string' || (!name.is_segment && !name.is_section)) throw new Error('Enter an exact segment or section belonging to this work.');
   return name.ref;
 }
+export async function resolveSectionReference(fetcher: Fetcher, reference: string, title: string) {
+  const name = record(await fetcher('/api/name/' + encodeURIComponent(reference) + '?type=ref&limit=1'));
+  if (name.is_ref !== true || name.index !== title || typeof name.ref !== 'string' || name.is_section !== true || name.is_range === true) throw new Error('Choose a complete chapter or bottom-level section of this work.');
+  return name.ref;
+}
 export async function getVersions(fetcher: Fetcher, title: string) {
   const value = await fetcher('/api/texts/versions/' + encodeURIComponent(title)); if (!Array.isArray(value)) throw new Error('Invalid edition metadata.');
   return value.map(v => { const item = record(v); return { versionTitle: required(item.versionTitle), language: required(item.language), languageFamilyName: typeof item.languageFamilyName === 'string' ? item.languageFamilyName : item.language === 'he' ? 'hebrew' : item.language === 'en' ? 'english' : String(item.language), license: typeof item.license === 'string' ? item.license : 'Unspecified', versionSource: typeof item.versionSource === 'string' ? item.versionSource : '', isPrimary: item.isPrimary === true, hebrewTitle: typeof item.versionTitleInHebrew === 'string' ? item.versionTitleInHebrew : '', notes: typeof item.versionNotes === 'string' ? item.versionNotes.slice(0, 4000) : '' }; });
@@ -32,5 +37,5 @@ export async function fetchExactText(fetcher: Fetcher, reference: string, title:
   if (data.ref !== reference || data.indexTitle !== title || !Array.isArray(versions) || versions.length !== 1) throw new Error('Sefaria returned a different reference or work.');
   const version = record(versions[0]); if (version.versionTitle !== edition.versionTitle || version.language !== edition.language) throw new Error('Sefaria returned a different edition.');
   const text = textSegments(version.text).join('\n\n'); if (!text.trim() || text.length > 200000) throw new Error('Passage is empty or too large. Select a smaller reference.');
-  return { text, provenance: { provider: 'sefaria', api_url: 'https://www.sefaria.org' + path, canonical_ref: reference, version_title: edition.versionTitle, language: edition.language, license: version.license ?? edition.license, version_source: version.versionSource ?? edition.versionSource, raw_text: version.text, retrieved_via: 'texts-v3', interpretation_verified: false } };
+  return { text, rawSegments: version.text, provenance: { provider: 'sefaria', api_url: 'https://www.sefaria.org' + path, canonical_ref: reference, version_title: edition.versionTitle, language: edition.language, license: version.license ?? edition.license, version_source: version.versionSource ?? edition.versionSource, raw_text: version.text, retrieved_via: 'texts-v3', interpretation_verified: false } };
 }

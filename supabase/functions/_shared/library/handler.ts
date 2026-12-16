@@ -2,6 +2,7 @@ import type { GatewayServices } from '../sources/handler.ts';
 import { normalizeCatalog, record, required } from './catalog.ts';
 import { fetchExactText, getVersions, identifyEditions, resolveReference, type Fetcher } from './sefaria.ts';
 import { contentSections } from './contents.ts';
+import { reviewSection } from './review.ts';
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -30,8 +31,9 @@ export function createLibraryHandler(services: GatewayServices, provider: Fetche
         } catch (error) { await rpc('library_sync_cancel', { p_actor: actor, p_run: run }).catch(() => {}); throw error; }
       }
       if (!uuid(body.work_id)) return json({ error: 'Select a catalog work.' }, 400);
-      const work = record(await rpc('library_work_server', { p_actor: actor, p_id: body.work_id, p_admin_only: ['detail', 'preview'].includes(String(body.action)) }));
+      const work = record(await rpc('library_work_server', { p_actor: actor, p_id: body.work_id, p_admin_only: ['detail', 'preview', 'review_section'].includes(String(body.action)) }));
       const title = required(work.title);
+      if (body.action === 'review_section') return json({ review: await reviewSection(services, provider, actor, work, body) });
       if (body.action === 'detail') {
         let metadata = work.index_metadata;
         if (!metadata || Date.now() - Date.parse(String(work.metadata_fetched_at)) > 7 * 86400000) {

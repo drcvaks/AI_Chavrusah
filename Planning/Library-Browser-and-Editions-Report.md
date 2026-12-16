@@ -1,5 +1,7 @@
 # Library browser and edition controls
 
+The December 16 [admin section reader report](Admin-Section-Reader-Report.md) describes the current full-section bilingual review UI. This report preserves the earlier quote-sampling implementation and its validation.
+
 December 14–15, 2026. Follow-up to the owner's catalog review: show works inside categories, replace the long card list with a selected-work preview, expose actual contents/samples, and restrict Hebrew/translation editions independently of work approval.
 
 ## Behavior

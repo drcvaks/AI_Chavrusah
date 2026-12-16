@@ -1118,6 +1118,10 @@ export type Database = {
         Args: { p_actor: string; p_editions: Json; p_work: string }
         Returns: undefined
       }
+      library_review_permissions: {
+        Args: { p_actor: string; p_versions: string[]; p_work: string }
+        Returns: Json
+      }
       library_save: {
         Args: { p_changes: Json; p_expected_revision: number }
         Returns: undefined

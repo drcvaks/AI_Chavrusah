@@ -11,6 +11,8 @@ export interface EditionChoice extends Edition { version_key: string; allowed: b
 export interface ContentSection { label: string; reference: string; sample: string; segments: number; children: ContentSection[] }
 export interface WorkInspection { metadata: Record<string, unknown>; contents: ContentSection[]; revision: number; editions: EditionChoice[] }
 export interface AdminPreview { reference: string; text: string; version_title: string; language: string; purpose: string; approved_evidence: false; provenance: Record<string, unknown> }
+export type { SectionReview, ReviewColumn, ReviewSegment } from '../../supabase/functions/_shared/library/review';
+export function readableSections(contents: ContentSection[]): ContentSection[] { return contents.flatMap(section => section.children.length ? readableSections(section.children) : [section]); }
 export function preferredEdition(editions: Edition[]) {
   return editions.find(e => e.preferred && e.languageFamilyName === 'hebrew') ?? editions.find(e => e.preferred && e.languageFamilyName === 'english') ?? editions.find(e => e.preferred) ?? editions[0] ?? null;
 }

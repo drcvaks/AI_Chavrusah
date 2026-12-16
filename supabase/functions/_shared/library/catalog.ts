@@ -30,8 +30,13 @@ export function normalizeCatalog(value: unknown): NormalizedCatalog {
   return { categories: [...categories.values()], works: [...works.values()] };
 }
 export function plainText(value: string): string {
+  const entities: Record<string, string> = { nbsp: ' ', thinsp: '\u2009', ensp: '\u2002', emsp: '\u2003', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', hellip: '…', lrm: '\u200e', rlm: '\u200f' };
   return value.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
-    .replace(/<br\s*\/?\s*>|<\/p>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    .replace(/<br\s*\/?\s*>|<\/p>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, name: string) => {
+      if (!name.startsWith('#')) return entities[name] ?? entity;
+      const point = name.toLowerCase().startsWith('#x') ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+      return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff) ? String.fromCodePoint(point) : entity;
+    });
 }
 export function textSegments(value: unknown): string[] {
   if (typeof value === 'string') return [plainText(value)];

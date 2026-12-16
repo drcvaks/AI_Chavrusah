@@ -75,6 +75,14 @@ try{
  const talmud=await edge({action:'retrieve',work_id:chullin.id,session_id:sessionId,reference:'Chullin 57a',version_title:talmudEdition.versionTitle,language:talmudEdition.language},user.token);
  assert.ok(talmud.ok,JSON.stringify(talmud.data));check(talmud.data.hit.canonical_ref==='Chullin 57a'&&talmud.data.hit.retrieved_text.length>100,'Real approved Chullin 57a section retrieved with exact canonical reference');
  check(talmud.data.hit.provenance_metadata.raw_text&&talmud.data.hit.provenance_metadata.version_title===talmudEdition.versionTitle,'Original provider text and exact edition preserved for later verification');
+ const review=await edge({action:'review_section',work_id:work.id,reference:'Genesis 1',hebrew_version_key:hebrew.version_key,english_version_key:english.version_key},admin.token);
+ assert.ok(review.ok,JSON.stringify(review.data));check(review.data.review.hebrew.segments.length===31&&review.data.review.english.segments.length===31,'Administrator receives all 31 Genesis 1 segments in Hebrew and English');
+ check(review.data.review.approved_evidence===false&&review.data.review.english.segments[30].number===31,'Bilingual review preserves segment numbering and remains review-only');
+ const review2=await edge({action:'review_section',work_id:work.id,reference:'Genesis 2',hebrew_version_key:hebrew.version_key,english_version_key:english.version_key},admin.token);
+ check(review2.ok&&review2.data.review.hebrew.segments.length===25,'Chapter navigation retrieves the complete next chapter');
+ check((await edge({action:'review_section',work_id:work.id,reference:'Genesis 1',hebrew_version_key:hebrew.version_key},user.token)).status===403,'Learner cannot use whole-section administrator review');
+ const daf=await edge({action:'review_section',work_id:chullin.id,reference:'Chullin 57a',hebrew_version_key:talmudPreferred.version_key},admin.token);
+ check(daf.ok&&daf.data.review.hebrew.segments.length>5,'Full Talmud section is available for administrator review');
 }finally{
  for(const id of created.slice(1)){assert.ok((await req('/auth/v1/admin/users/'+id,{admin:true,method:'DELETE'})).ok,'Temporary learner cleanup');}
  if(created[0]){

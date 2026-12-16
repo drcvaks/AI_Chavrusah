@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(24);
+select plan(28);
 insert into auth.users(id,email,raw_user_meta_data) values
  ('60000000-0000-0000-0000-000000000001','edition-sql-admin@example.invalid','{"display_name":"Edition SQL admin"}'),
  ('60000000-0000-0000-0000-000000000002','edition-sql-user@example.invalid','{"display_name":"Edition SQL learner"}');
@@ -17,12 +17,15 @@ select public.library_register_editions('60000000-0000-0000-0000-000000000001','
  {"version_key":"sql:edition:en-a","versionTitle":"English A","language":"en","languageFamilyName":"english"}]');
 select is(public.library_decide('60000000-0000-0000-0000-000000000002','61000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001','sql:edition:he-a')->>'reason','WORK_NOT_APPROVED','Edition cannot supply missing work approval');
 select ok(public.library_preview_permitted('60000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001','sql:edition:he-a'),'Explicit admin preview permitted before approval');
+select is(public.library_review_permissions('60000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001',array['sql:edition:he-a','sql:edition:en-a'])->>'sql:edition:he-a','true','Whole-section review checks both editions without granting approval');
+select throws_ok($q$select public.library_review_permissions('60000000-0000-0000-0000-000000000002','62000000-0000-0000-0000-000000000001',array['sql:edition:he-a'])$q$,'42501','Admin required','A service caller cannot pass a learner as review actor');
 select is((select count(*)::integer from source_hits where library_work_id='62000000-0000-0000-0000-000000000001'),0,'Preview permission creates no accepted evidence');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000002',true);
 select throws_ok($q$select public.library_save_editions('62000000-0000-0000-0000-000000000001',0,'[]')$q$,'42501','Admin required','Learner cannot change edition choices');
 select throws_like($q$select public.library_register_editions('60000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001','[]')$q$,'%permission denied%','Learner cannot impersonate edition registrar');
 select throws_like($q$select public.library_preview_permitted('60000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001','sql:edition:he-a')$q$,'%permission denied%','Learner cannot invoke privileged admin preview');
+select throws_like($q$select public.library_review_permissions('60000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001',array['sql:edition:he-a'])$q$,'%permission denied%','Client cannot call privileged bilingual review policy');
 select throws_like($q$update public.library_editions set active=true$q$,'%permission denied%','Direct edition mutations denied');
 select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000001',true);
 select is((public.library_tree_works('["EDITION TEST"]')->>'total')::integer,1,'Leaf category exposes its actual work');
@@ -55,6 +58,7 @@ select is(public.library_decide('60000000-0000-0000-0000-000000000002','61000000
 insert into source_policy_rules(scope_type,scope_key,state,revision,admin_display_name) values('VERSION','sql:edition:en-a','EXCLUDED',0,'SQL fixture');
 select is(public.library_decide('60000000-0000-0000-0000-000000000002','61000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001','sql:edition:en-a')->>'allowed','false','Global edition exclusion wins');
 select throws_ok($q$select public.library_preview_permitted('60000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001','sql:edition:en-a')$q$,'PT403','Preview blocked by global policy','Admin samples cannot bypass an exclusion');
+select is(public.library_review_permissions('60000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001',array['sql:edition:he-a','sql:edition:en-a']),'{"sql:edition:he-a":true,"sql:edition:en-a":false}'::jsonb,'Bilingual permission snapshot blocks excluded column and preserves permitted one');
 select throws_like($q$select public.library_publish('60000000-0000-0000-0000-000000000002','61000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001','{"version_key":"sql:edition:he-b"}')$q$,'%Source outside approved library%','Forged publication cannot bypass edition selection');
 select throws_ok($q$select public.library_publish('60000000-0000-0000-0000-000000000002','61000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001','{"title":"SQL EDITION WORK","canonical_ref":"SQL EDITION WORK 1:1","source_key":"sql:blank-edition","version_key":"","version_title":"Forged","language":"he","text":"SYNTHETIC ONLY","provenance":{}}')$q$,'PT403','Edition outside approved library','Empty metadata-only version key cannot publish evidence');
 select * from finish();
