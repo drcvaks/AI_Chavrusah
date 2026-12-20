@@ -13,6 +13,7 @@ interface Props {
   onAllow: (key: string, allowed: boolean) => void; onDefault: (key: string) => void;
   onSave: () => void; onDiscard: () => void; dirty: boolean; blocked: boolean; saving: boolean;
   saveError: string | null; saveMessage: string | null;
+  shortlistKeys?:string[];
 }
 export function AdminSectionReader(props: Props) {
   const { contents, editions, hebrewKey, englishKey } = props; const { height } = useWindowDimensions();
@@ -102,7 +103,7 @@ export function AdminSectionReader(props: Props) {
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
       {menu === 'sections' ? sections.filter(section => `${section.reference} ${section.label}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map(section => <Button key={section.reference} title={section.reference} secondary={section.reference !== reference} onPress={() => chooseSection(section.reference)} />)
         : <>{menu === 'english' && <Button title="No English translation" secondary onPress={() => { props.onSelect('english', null); setMenu(null); }} />}
-          {editions.filter(edition => edition.languageFamilyName === menu && `${edition.versionTitle} ${edition.hebrewTitle ?? ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map(edition => <View key={edition.version_key} style={{ gap: 4 }}><Button title={edition.versionTitle} secondary={edition.version_key !== (menu === 'hebrew' ? hebrewKey : englishKey)} onPress={() => { props.onSelect(menu as 'hebrew' | 'english', edition.version_key); setMenu(null); }} /><Text style={{ color: colors.muted }}>{edition.license} · {edition.preferred ? 'Default choice' : edition.allowed ? 'Allowed' : 'Review only'}</Text></View>)}</>}
+          {editions.filter(edition => edition.languageFamilyName === menu && `${edition.versionTitle} ${edition.hebrewTitle ?? ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).sort((a,b)=>Number(props.shortlistKeys?.includes(b.version_key)??false)-Number(props.shortlistKeys?.includes(a.version_key)??false)).map(edition => <View key={edition.version_key} style={{ gap: 4 }}><Button title={edition.versionTitle} secondary={edition.version_key !== (menu === 'hebrew' ? hebrewKey : englishKey)} onPress={() => { props.onSelect(menu as 'hebrew' | 'english', edition.version_key); setMenu(null); }} /><Text style={{ color: colors.muted }}>{props.shortlistKeys?.includes(edition.version_key)?'TorahLM shortlist · ':''}{edition.license} · {edition.preferred ? 'Default choice' : edition.allowed ? 'Allowed' : 'Review only'}</Text></View>)}</>}
     </ScrollView>
   </View></SafeAreaView>;
   return <>

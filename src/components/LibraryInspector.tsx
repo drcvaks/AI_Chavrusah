@@ -7,6 +7,7 @@ import { messageOf } from '../services/auth/controller';
 import { Button, Card, colors, Field, Notice, Paragraph } from './ui';
 import { Choice, SectionTitle } from './learning-ui';
 import { AdminSectionReader } from './AdminSectionReader';
+import { EditionShortlist } from './EditionShortlist';
 
 export function LibraryInspector({ work, policyRevision, blocked, onSaved, onDirty, onReview }: { work: LibraryWork; policyRevision: number; blocked: boolean; onSaved: () => Promise<void>; onDirty: (dirty: boolean) => void; onReview: () => void }) {
   const [inspection, setInspection] = useState<WorkInspection | null>(null); const [choices, setChoices] = useState<EditionChoice[]>([]);
@@ -14,6 +15,7 @@ export function LibraryInspector({ work, policyRevision, blocked, onSaved, onDir
   const [busy, setBusy] = useState(false); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null); const [notice, setNotice] = useState<string | null>(null);
   const [language, setLanguage] = useState('hebrew'); const [search, setSearch] = useState(''); const [editionInfo, setEditionInfo] = useState<Record<string, boolean>>({});
   const [hebrewKey, setHebrewKey] = useState<string | null>(null); const [englishKey, setEnglishKey] = useState<string | null>(null);
+  const [shortlistKeys,setShortlistKeys]=useState<string[]>([]);
   const dirty = !!inspection && JSON.stringify(choices.map(e => [e.version_key, e.allowed, e.preferred])) !== JSON.stringify(inspection.editions.map(e => [e.version_key, e.allowed, e.preferred]));
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   useEffect(() => {
@@ -61,7 +63,8 @@ export function LibraryInspector({ work, policyRevision, blocked, onSaved, onDir
       <Button title="Read full sections in Hebrew and English" onPress={() => setTab('CONTENTS')} /><Button title="Choose Hebrew text and translations" secondary onPress={() => setTab('EDITIONS')} />
       {!work.approved && !work.current_approval_id && <Button title="Mark reviewed without approving work" secondary disabled={blocked || busy || dirty} onPress={onReview} />}
     </Card>}
-    {inspection && <View style={{ display: tab === 'CONTENTS' ? 'flex' : 'none' }}><AdminSectionReader workId={work.id} title={work.title} contents={inspection.contents} editions={choices} active={tab === 'CONTENTS'} hebrewKey={hebrewKey} englishKey={englishKey} onSelect={selectEdition}
+    {inspection&&<EditionShortlist workId={work.id} editions={choices} onLoaded={setShortlistKeys} onReview={(family,key)=>{selectEdition(family,key);setTab('CONTENTS');}} />}
+    {inspection && <View style={{ display: tab === 'CONTENTS' ? 'flex' : 'none' }}><AdminSectionReader workId={work.id} title={work.title} contents={inspection.contents} editions={choices} shortlistKeys={shortlistKeys} active={tab === 'CONTENTS'} hebrewKey={hebrewKey} englishKey={englishKey} onSelect={selectEdition}
       onAllow={(key, allowed) => edit(key, allowed, choices.find(e => e.version_key === key)?.preferred)} onDefault={key => edit(key, true, true)} onSave={save} onDiscard={discard} dirty={dirty} blocked={blocked} saving={busy} saveError={error} saveMessage={notice} /></View>}
     {inspection && tab === 'EDITIONS' && <Card><SectionTitle>Allowed editions</SectionTitle><Paragraph>Choose the Hebrew texts and translations this app may use. Set one default per language. Unselected and newly added editions stay unavailable to learners.</Paragraph>
       {blocked && <Notice>Save or discard the work selections on the left before editing editions.</Notice>}

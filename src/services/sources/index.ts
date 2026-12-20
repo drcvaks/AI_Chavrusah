@@ -1,5 +1,6 @@
 import { requireSupabase } from '../../lib/supabase';
 import type { CatalogItem, PolicyConfiguration, SavedSource, SourceHit, SourceScope, SourceState } from '../../domain/sources';
+import { retryableRead } from '../read-retry';
 
 export async function getSourcePolicies(): Promise<PolicyConfiguration> {
   const { data, error } = await requireSupabase().rpc('source_policy_configuration');
@@ -18,7 +19,9 @@ export async function saveSourcePolicy(id: string | null, expectedRevision: numb
 }
 
 async function gateway<T>(body: Record<string, string>): Promise<T> {
-  const { data, error } = await requireSupabase().functions.invoke('source-gateway', { body });
+  let result = await requireSupabase().functions.invoke('source-gateway', { body });
+  if(retryableRead(body.action,result.error)){await new Promise(resolve=>setTimeout(resolve,350));result=await requireSupabase().functions.invoke('source-gateway',{body});}
+  const {data,error}=result;
   if (error) {
     let message = 'Source gateway unavailable. Check your connection and try again.';
     if ('context' in error && error.context instanceof Response) {

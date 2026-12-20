@@ -302,6 +302,46 @@ export type Database = {
           },
         ]
       }
+      library_shortlist_snapshots: {
+        Row: {
+          actor_id: string
+          data: NonNullable<Json>
+          id: string
+          observed_at: string
+          work_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          data: NonNullable<Json>
+          id?: string
+          observed_at?: string
+          work_id: string
+        }
+        Update: {
+          actor_id?: string
+          data?: NonNullable<Json>
+          id?: string
+          observed_at?: string
+          work_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_shortlist_snapshots_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_shortlist_snapshots_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "library_works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       library_sync_runs: {
         Row: {
           admin_id: string | null
@@ -1087,6 +1127,10 @@ export type Database = {
         Args: { p_actor: string; p_catalog: Json }
         Returns: Json
       }
+      library_link_candidates: {
+        Args: { p_actor: string; p_session: string; p_titles: string[] }
+        Returns: Json
+      }
       library_metadata: {
         Args: { p_actor: string; p_id: string; p_metadata: Json }
         Returns: undefined
@@ -1129,6 +1173,10 @@ export type Database = {
       library_save_editions: {
         Args: { p_choices: Json; p_expected_revision: number; p_work: string }
         Returns: undefined
+      }
+      library_shortlist_snapshot: {
+        Args: { p_actor: string; p_data?: Json; p_work: string }
+        Returns: Json
       }
       library_sync_batch: {
         Args: {

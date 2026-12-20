@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(28);
+select plan(40);
 insert into auth.users(id,email,raw_user_meta_data) values
  ('60000000-0000-0000-0000-000000000001','edition-sql-admin@example.invalid','{"display_name":"Edition SQL admin"}'),
  ('60000000-0000-0000-0000-000000000002','edition-sql-user@example.invalid','{"display_name":"Edition SQL learner"}');
@@ -61,5 +61,22 @@ select throws_ok($q$select public.library_preview_permitted('60000000-0000-0000-
 select is(public.library_review_permissions('60000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001',array['sql:edition:he-a','sql:edition:en-a']),'{"sql:edition:he-a":true,"sql:edition:en-a":false}'::jsonb,'Bilingual permission snapshot blocks excluded column and preserves permitted one');
 select throws_like($q$select public.library_publish('60000000-0000-0000-0000-000000000002','61000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001','{"version_key":"sql:edition:he-b"}')$q$,'%Source outside approved library%','Forged publication cannot bypass edition selection');
 select throws_ok($q$select public.library_publish('60000000-0000-0000-0000-000000000002','61000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001','{"title":"SQL EDITION WORK","canonical_ref":"SQL EDITION WORK 1:1","source_key":"sql:blank-edition","version_key":"","version_title":"Forged","language":"he","text":"SYNTHETIC ONLY","provenance":{}}')$q$,'PT403','Edition outside approved library','Empty metadata-only version key cannot publish evidence');
+select is(public.library_shortlist_snapshot('60000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001'),null::jsonb,'No shortlist is invented before import');
+select ok(public.library_shortlist_snapshot('60000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001','{"status":"AVAILABLE","editions":[{"title":"English A","family":"english"}],"source_url":"https://torahlm.org/json/book/fixture","digest":"synthetic"}')->>'id' is not null,'Admin imports a recorded metadata snapshot');
+select is(public.library_decide('60000000-0000-0000-0000-000000000002','61000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001','sql:edition:en-a')->>'allowed','false','Shortlist inclusion cannot override an excluded edition');
+select throws_ok($q$select public.library_shortlist_snapshot('60000000-0000-0000-0000-000000000002','62000000-0000-0000-0000-000000000001')$q$,'42501','Admin required','Service caller cannot impersonate an admin with a learner actor');
+select is(jsonb_array_length(public.library_link_candidates('60000000-0000-0000-0000-000000000002','61000000-0000-0000-0000-000000000001',array['SQL EDITION WORK'])),0,'Commentary candidates require a currently allowed edition');
+select throws_ok($q$select public.library_link_candidates('60000000-0000-0000-0000-000000000001','61000000-0000-0000-0000-000000000001',array['SQL EDITION WORK'])$q$,'42501','Session unavailable','Commentary lookup cannot use another learners session');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000002',true);
+select throws_like($q$select * from public.library_shortlist_snapshots$q$,'%permission denied%','Shortlist audit metadata is not exposed directly to learners');
+select throws_like($q$select public.library_shortlist_snapshot('60000000-0000-0000-0000-000000000001','62000000-0000-0000-0000-000000000001')$q$,'%permission denied%','Ordinary clients cannot call privileged snapshot RPC');
+select throws_like($q$select public.library_link_candidates('60000000-0000-0000-0000-000000000002','61000000-0000-0000-0000-000000000001',array['SQL EDITION WORK'])$q$,'%permission denied%','Ordinary clients cannot forge linked-work metadata');
+reset role;
+update source_policy_rules set active=false where scope_key='sql:edition:en-a';
+select is(jsonb_array_length(public.library_link_candidates('60000000-0000-0000-0000-000000000002','61000000-0000-0000-0000-000000000001',array['SQL EDITION WORK','UNAPPROVED COMMENTARY'])),1,'Exact approved commentary identity is returned without unrelated titles');
+select is(jsonb_array_length(public.library_link_candidates('60000000-0000-0000-0000-000000000002','61000000-0000-0000-0000-000000000001',array['SQL EDITION WORK'])->0->'editions'),1,'Connected source contains only its allowed English edition');
+update library_works set current_approval_id=null where id='62000000-0000-0000-0000-000000000001';
+select is(jsonb_array_length(public.library_link_candidates('60000000-0000-0000-0000-000000000002','61000000-0000-0000-0000-000000000001',array['SQL EDITION WORK'])),0,'Removing commentary work approval removes connected source availability');
 select * from finish();
 rollback;

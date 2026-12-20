@@ -12,6 +12,8 @@ export interface ContentSection { label: string; reference: string; sample: stri
 export interface WorkInspection { metadata: Record<string, unknown>; contents: ContentSection[]; revision: number; editions: EditionChoice[] }
 export interface AdminPreview { reference: string; text: string; version_title: string; language: string; purpose: string; approved_evidence: false; provenance: Record<string, unknown> }
 export type { SectionReview, ReviewColumn, ReviewSegment } from '../../supabase/functions/_shared/library/review';
+export type { ShortlistSnapshot, ShortlistData, ShortlistEdition } from '../../supabase/functions/_shared/library/shortlist';
+export interface LinkedSourceGroup { id:string; title:string; he_title:string; editions:Edition[]; references:{reference:string;anchor:string}[] }
 export function readableSections(contents: ContentSection[]): ContentSection[] { return contents.flatMap(section => section.children.length ? readableSections(section.children) : [section]); }
 export function preferredEdition(editions: Edition[]) {
   return editions.find(e => e.preferred && e.languageFamilyName === 'hebrew') ?? editions.find(e => e.preferred && e.languageFamilyName === 'english') ?? editions.find(e => e.preferred) ?? editions[0] ?? null;

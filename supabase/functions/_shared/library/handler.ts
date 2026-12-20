@@ -3,11 +3,13 @@ import { normalizeCatalog, record, required } from './catalog.ts';
 import { fetchExactText, getVersions, identifyEditions, resolveReference, type Fetcher } from './sefaria.ts';
 import { contentSections } from './contents.ts';
 import { reviewSection } from './review.ts';
+import { fetchShortlist, type ShortlistData } from './shortlist.ts';
+import { linkReferences } from './links.ts';
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers });
 const hash = async (value: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))].map(b => b.toString(16).padStart(2, '0')).join('');
-export function createLibraryHandler(services: GatewayServices, provider: Fetcher) {
+export function createLibraryHandler(services: GatewayServices, provider: Fetcher, shortlistProvider: (title:string)=>Promise<ShortlistData> = fetchShortlist) {
   return async (request: Request): Promise<Response> => {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405);
@@ -31,8 +33,13 @@ export function createLibraryHandler(services: GatewayServices, provider: Fetche
         } catch (error) { await rpc('library_sync_cancel', { p_actor: actor, p_run: run }).catch(() => {}); throw error; }
       }
       if (!uuid(body.work_id)) return json({ error: 'Select a catalog work.' }, 400);
-      const work = record(await rpc('library_work_server', { p_actor: actor, p_id: body.work_id, p_admin_only: ['detail', 'preview', 'review_section'].includes(String(body.action)) }));
+      const work = record(await rpc('library_work_server', { p_actor: actor, p_id: body.work_id, p_admin_only: ['detail', 'preview', 'review_section', 'shortlist'].includes(String(body.action)) }));
       const title = required(work.title);
+      if(body.action==='shortlist') {
+        const args={p_actor:actor,p_work:body.work_id};const cached=await rpc('library_shortlist_snapshot',args);
+        if(cached&&body.refresh!=='true')return json({shortlist:cached});
+        const data=await shortlistProvider(title);return json({shortlist:await rpc('library_shortlist_snapshot',{...args,p_data:data})});
+      }
       if (body.action === 'review_section') return json({ review: await reviewSection(services, provider, actor, work, body) });
       if (body.action === 'detail') {
         let metadata = work.index_metadata;
@@ -63,6 +70,23 @@ export function createLibraryHandler(services: GatewayServices, provider: Fetche
       const decide = (version = '') => rpc('library_decide', { p_actor: actor, p_session: body.session_id, p_work: body.work_id, p_version: version });
       const initial = record(await decide()); if (initial.allowed !== true) return json({ error: 'Source is outside the currently approved library.', decision: initial }, 403);
       if (body.action === 'versions') return json({ versions: await rpc('library_allowed_editions', { p_actor: actor, p_session: body.session_id, p_work: body.work_id }) });
+      if(body.action==='contents') {
+        const metadata=work.index_metadata??await provider('/api/v2/index/'+encodeURIComponent(title));
+        if(record(metadata).title!==title)throw new Error('Index identity mismatch.');
+        const contents=contentSections(await provider('/api/shape/'+encodeURIComponent(title)),record(metadata));
+        const after=record(await decide());if(after.allowed!==true)return json({error:'Source is outside the currently approved library.'},403);
+        return json({contents});
+      }
+      if(body.action==='links') {
+        if(typeof body.reference!=='string'||body.reference.length>300)return json({error:'Choose an exact reference.'},400);
+        const reference=await resolveReference(provider,body.reference,title);
+        const links=linkReferences(await provider('/api/links/'+encodeURIComponent(reference)+'?with_text=0&with_sheet_links=0&category=Commentary'));
+        const titles=[...new Set(links.map(link=>link.title))];
+        if(titles.length>100)throw new Error('Choose a smaller passage to browse its commentaries.');
+        const allowed=await rpc('library_link_candidates',{p_actor:actor,p_session:body.session_id,p_titles:titles});
+        const after=record(await decide());if(after.allowed!==true)return json({error:'Source is outside the currently approved library.'},403);
+        return json({groups:(Array.isArray(allowed)?allowed:[]).map(w=>({...w,references:links.filter(link=>link.title===w.title).filter((link,i,all)=>all.findIndex(x=>x.reference===link.reference&&x.anchor===link.anchor)===i).map(({reference,anchor})=>({reference,anchor}))}))});
+      }
       if (body.action !== 'retrieve' || typeof body.reference !== 'string' || body.reference.length > 300 || !body.reference.trim() || typeof body.version_title !== 'string' || body.version_title.length > 1000) return json({ error: 'Select an exact reference and edition.' }, 400);
       const versions = await getVersions(provider, title);
       const edition = versions.find(v => v.versionTitle === body.version_title && v.language === body.language);
