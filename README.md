@@ -25,6 +25,16 @@ The app defaults to port 8083 to avoid another development server. Open `http://
 
 Create an app account with your chosen password and confirm its email before signing in. Your Supabase dashboard login does not create an app account. After clicking the confirmation link, return to the app and sign in manually; automatic email deep-link login is not implemented. If the default confirmation redirect opens an unavailable localhost page, the email may still have been confirmed; return and try signing in. For a clean local web redirect, set Authentication > URL Configuration > Site URL to your running web URL, `http://localhost:8083`, in the development dashboard.
 
+## Deploy the web app to Vercel
+
+Import this repository with its root directory set to the repository root (the folder containing `package.json` and `vercel.json`). The checked-in Vercel configuration runs `npm ci`, builds with `npm run export:web`, serves `dist`, and rewrites application routes to the single-page entry point. Keep generated `dist` files out of Git; Vercel creates them during its build. This follows [Expo's Vercel configuration](https://docs.expo.dev/guides/publishing-websites#vercel).
+
+In Vercel's environment settings, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` using the same public client values as the local app. Enable Production and, if used, Preview. Changes require a new build because Expo embeds these variables in the web bundle. Private service-role and provider credentials remain on Supabase.
+
+Push the configuration to the connected GitHub branch, then deploy that new commit. Redeploying an older commit will not include the configuration. A successful build should show the Expo web export and `dist/index.html`. A Vercel `NOT_FOUND` at the root points to deployment/output configuration; an app configuration message after the page loads points to the client environment variables.
+
+After deployment, set Supabase Authentication's Site URL to the chosen live URL and configure the intended email confirmation redirect URLs. Existing confirmed accounts can sign in through the app. This does not change the project's source approvals or database policies.
+
 ## Repository contents
 
 - `Codex Instructions for Initial Prompt.txt`: original specification and milestone boundaries; `Codex Sefaria Integration.txt`: the owner's current catalog-first integration instructions.
