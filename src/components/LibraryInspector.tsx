@@ -8,6 +8,8 @@ import { Button, Card, colors, Field, Notice, Paragraph } from './ui';
 import { Choice, SectionTitle } from './learning-ui';
 import { AdminSectionReader } from './AdminSectionReader';
 import { EditionShortlist } from './EditionShortlist';
+import { EditionUsageHint } from './EditionUsageHint';
+import { orderReviewEditions } from '../domain/edition-hints';
 
 export function LibraryInspector({ work, policyRevision, blocked, onSaved, onDirty, onReview }: { work: LibraryWork; policyRevision: number; blocked: boolean; onSaved: () => Promise<void>; onDirty: (dirty: boolean) => void; onReview: () => void }) {
   const [inspection, setInspection] = useState<WorkInspection | null>(null); const [choices, setChoices] = useState<EditionChoice[]>([]);
@@ -50,7 +52,7 @@ export function LibraryInspector({ work, policyRevision, blocked, onSaved, onDir
   }); }
   function discard() { if (inspection) setChoices(inspection.editions); setError(null); setNotice(null); }
   const languages = [...new Set(choices.map(e => e.languageFamilyName))].sort((a, b) => (a === 'hebrew' ? -1 : a === 'english' ? 0 : 1) - (b === 'hebrew' ? -1 : b === 'english' ? 0 : 1) || a.localeCompare(b));
-  const filtered = choices.filter(e => (language === 'ALL' || e.languageFamilyName === language) && `${e.versionTitle} ${e.hebrewTitle}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  const filtered = orderReviewEditions(choices.filter(e => (language === 'ALL' || e.languageFamilyName === language) && `${e.versionTitle} ${e.hebrewTitle}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())),shortlistKeys);
   return <View style={{ gap: 16 }}>
     <Card><SectionTitle>{work.title}</SectionTitle><Paragraph>{work.he_title}{'\n'}{work.approved ? 'Work approved' : 'Work not approved'}{work.excluded ? ' · Globally excluded' : ''}</Paragraph>
       <Paragraph>{plainText(String(work.metadata.enShortDesc ?? ''))}</Paragraph>
@@ -66,7 +68,7 @@ export function LibraryInspector({ work, policyRevision, blocked, onSaved, onDir
     {inspection&&<EditionShortlist workId={work.id} editions={choices} onLoaded={setShortlistKeys} onReview={(family,key)=>{selectEdition(family,key);setTab('CONTENTS');}} />}
     {inspection && <View style={{ display: tab === 'CONTENTS' ? 'flex' : 'none' }}><AdminSectionReader workId={work.id} title={work.title} contents={inspection.contents} editions={choices} shortlistKeys={shortlistKeys} active={tab === 'CONTENTS'} hebrewKey={hebrewKey} englishKey={englishKey} onSelect={selectEdition}
       onAllow={(key, allowed) => edit(key, allowed, choices.find(e => e.version_key === key)?.preferred)} onDefault={key => edit(key, true, true)} onSave={save} onDiscard={discard} dirty={dirty} blocked={blocked} saving={busy} saveError={error} saveMessage={notice} /></View>}
-    {inspection && tab === 'EDITIONS' && <Card><SectionTitle>Allowed editions</SectionTitle><Paragraph>Choose the Hebrew texts and translations this app may use. Set one default per language. Unselected and newly added editions stay unavailable to learners.</Paragraph>
+    {inspection && tab === 'EDITIONS' && <Card><SectionTitle>Allowed editions</SectionTitle><Paragraph>Choose the Hebrew texts and translations this app may use. Set one default per language. Editions allowed for other books appear first, with those books named. They still need your approval here.</Paragraph>
       {blocked && <Notice>Save or discard the work selections on the left before editing editions.</Notice>}
       <Paragraph>{dirty ? 'Unsaved edition choices' : 'Edition choices saved'} · {choices.filter(e => e.allowed).length} allowed</Paragraph>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[...languages, 'ALL'].map(value => <Choice key={value} label={value === 'ALL' ? 'All languages' : value.charAt(0).toUpperCase() + value.slice(1)} selected={language === value} onPress={() => setLanguage(value)} />)}</View>
@@ -74,6 +76,7 @@ export function LibraryInspector({ work, policyRevision, blocked, onSaved, onDir
       <Button title="Save edition choices" disabled={!dirty || busy || blocked} onPress={save} /><Button title="Discard edition changes" secondary disabled={busy || !dirty} onPress={discard} />
       <ScrollView nestedScrollEnabled style={{ maxHeight: 450 }}>{filtered.map(e => <View key={e.version_key} style={{ paddingVertical: 16, borderTopWidth: 1, borderColor: colors.line, gap: 10 }}>
         <Choice label={`Allow ${e.versionTitle}`} selected={e.allowed} disabled={busy || blocked} onPress={() => edit(e.version_key, !e.allowed, e.preferred)} />
+        <EditionUsageHint edition={e}/>
         {e.hebrewTitle ? <Paragraph>{e.hebrewTitle}</Paragraph> : null}<Paragraph>{e.languageFamilyName} · {e.license}{'\n'}{e.preferred ? 'Default for this language' : e.allowed ? 'Allowed alternative' : 'Not allowed for learning'}</Paragraph>
         <Button title={e.preferred ? `Default ${e.languageFamilyName} edition` : `Use as default ${e.languageFamilyName}`} secondary disabled={busy || blocked || e.preferred} onPress={() => edit(e.version_key, true, true)} />
         <Button title={`About edition ${e.versionTitle}`} secondary onPress={() => setEditionInfo(current => ({ ...current, [e.version_key]: !current[e.version_key] }))} />

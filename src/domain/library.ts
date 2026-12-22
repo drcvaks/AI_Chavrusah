@@ -7,7 +7,8 @@ export type LibraryStatus = 'ALL' | 'APPROVED' | 'UNAPPROVED' | 'REVIEW';
 export interface Selection { id: string; approved: boolean; category_keys: string[] }
 export interface DraftSelection extends Selection { next: boolean }
 export interface Edition { versionTitle: string; language: string; languageFamilyName: string; license: string; versionSource: string; version_key?: string; allowed?: boolean; preferred?: boolean; hebrewTitle?: string; notes?: string }
-export interface EditionChoice extends Edition { version_key: string; allowed: boolean; preferred: boolean }
+export interface EditionUsage { work_id:string; title:string; he_title:string; preferred:boolean }
+export interface EditionChoice extends Edition { version_key: string; allowed: boolean; preferred: boolean; allowed_elsewhere?:EditionUsage[] }
 export interface ContentSection { label: string; reference: string; sample: string; segments: number; children: ContentSection[] }
 export interface WorkInspection { metadata: Record<string, unknown>; contents: ContentSection[]; revision: number; editions: EditionChoice[] }
 export interface AdminPreview { reference: string; text: string; version_title: string; language: string; purpose: string; approved_evidence: false; provenance: Record<string, unknown> }
