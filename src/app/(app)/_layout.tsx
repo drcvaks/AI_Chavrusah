@@ -3,7 +3,7 @@ import { useAuth } from '../../providers/AuthProvider';
 import { colors } from '../../components/ui';
 
 export default function WorkspaceLayout() {
-  const { isAdmin } = useAuth();
+  const { keepAdminScreen } = useAuth();
   return <Stack screenOptions={{ headerStyle: { backgroundColor: colors.paper }, headerTintColor: colors.ink, headerShadowVisible: false }}>
     <Stack.Screen name="index" options={{ title: 'AI Chavrusah' }} />
     <Stack.Screen name="my-learning" options={{ title: 'My Learning' }} />
@@ -16,7 +16,7 @@ export default function WorkspaceLayout() {
     <Stack.Screen name="notes/[id]" options={{ title: 'Learning note' }} />
     <Stack.Screen name="notes/[id]/edit" options={{ title: 'Edit note' }} />
     <Stack.Screen name="notes/[id]/history" options={{ title: 'Version history' }} />
-    <Stack.Protected guard={isAdmin}>
+    <Stack.Protected guard={keepAdminScreen}>
       <Stack.Screen name="admin" options={{ title: 'Admin' }} />
       <Stack.Screen name="source-library" options={{ title: 'Source Library' }} />
     </Stack.Protected>

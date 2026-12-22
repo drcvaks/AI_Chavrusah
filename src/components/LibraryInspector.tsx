@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { inspectLibraryWork, saveEditionChoices } from '../services/library';
-import type { EditionChoice, LibraryWork, WorkInspection } from '../domain/library';
+import type { EditionChoice, LibraryCategory, LibraryWork, WorkInspection } from '../domain/library';
 import { plainText } from '../../supabase/functions/_shared/library/catalog';
 import { messageOf } from '../services/auth/controller';
 import { Button, Card, colors, Field, Notice, Paragraph } from './ui';
@@ -10,8 +10,9 @@ import { AdminSectionReader } from './AdminSectionReader';
 import { EditionShortlist } from './EditionShortlist';
 import { EditionUsageHint } from './EditionUsageHint';
 import { orderReviewEditions } from '../domain/edition-hints';
+import { BulkEditionReview } from './BulkEditionReview';
 
-export function LibraryInspector({ work, policyRevision, blocked, onSaved, onDirty, onReview }: { work: LibraryWork; policyRevision: number; blocked: boolean; onSaved: () => Promise<void>; onDirty: (dirty: boolean) => void; onReview: () => void }) {
+export function LibraryInspector({ work, categories, policyRevision, blocked, onSaved, onDirty, onReview }: { work: LibraryWork; categories:LibraryCategory[]; policyRevision: number; blocked: boolean; onSaved: () => Promise<void>; onDirty: (dirty: boolean) => void; onReview: () => void }) {
   const [inspection, setInspection] = useState<WorkInspection | null>(null); const [choices, setChoices] = useState<EditionChoice[]>([]);
   const [tab, setTab] = useState<'ABOUT' | 'CONTENTS' | 'EDITIONS'>('ABOUT');
   const [busy, setBusy] = useState(false); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null); const [notice, setNotice] = useState<string | null>(null);
@@ -66,6 +67,7 @@ export function LibraryInspector({ work, policyRevision, blocked, onSaved, onDir
       {!work.approved && !work.current_approval_id && <Button title="Mark reviewed without approving work" secondary disabled={blocked || busy || dirty} onPress={onReview} />}
     </Card>}
     {inspection&&<EditionShortlist workId={work.id} editions={choices} onLoaded={setShortlistKeys} onReview={(family,key)=>{selectEdition(family,key);setTab('CONTENTS');}} />}
+    {inspection&&<BulkEditionReview work={work} editions={inspection.editions} categories={categories} blocked={blocked||busy||dirty} onSaved={async()=>{await onSaved();const current=await inspectLibraryWork(work.id);setInspection(current);setChoices(current.editions);}}/>}
     {inspection && <View style={{ display: tab === 'CONTENTS' ? 'flex' : 'none' }}><AdminSectionReader workId={work.id} title={work.title} contents={inspection.contents} editions={choices} shortlistKeys={shortlistKeys} active={tab === 'CONTENTS'} hebrewKey={hebrewKey} englishKey={englishKey} onSelect={selectEdition}
       onAllow={(key, allowed) => edit(key, allowed, choices.find(e => e.version_key === key)?.preferred)} onDefault={key => edit(key, true, true)} onSave={save} onDiscard={discard} dirty={dirty} blocked={blocked} saving={busy} saveError={error} saveMessage={notice} /></View>}
     {inspection && tab === 'EDITIONS' && <Card><SectionTitle>Allowed editions</SectionTitle><Paragraph>Choose the Hebrew texts and translations this app may use. Set one default per language. Editions allowed for other books appear first, with those books named. They still need your approval here.</Paragraph>

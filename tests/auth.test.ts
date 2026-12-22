@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Session } from '@supabase/supabase-js';
 import { AuthController, type AuthDependencies } from '../src/services/auth/controller';
-import { canAccessAdmin, type Profile } from '../src/domain/models';
+import { canAccessAdmin, canKeepAdminScreen, type Profile } from '../src/domain/models';
 import { validateClientConfig } from '../src/lib/config';
 
 const session = (id: string) => ({ user: { id } }) as Session;
@@ -86,6 +86,12 @@ describe('authentication identity boundaries', () => {
 });
 
 describe('same-account draft protection', () => {
+  it('drops the preserved admin route after a downgrade and never preserves it for another account',async()=>{
+    let admin=true;const {controller}=setup(async id=>profile(id,admin?'GLOBAL_ADMIN':'USER'));
+    await controller.start();await controller.setSession(session('owner'));admin=false;await controller.refreshProfile();
+    const current=controller.getSnapshot();expect(canKeepAdminScreen('owner',current.profile,current.error)).toBe(false);
+    expect(canKeepAdminScreen('other',profile('owner','GLOBAL_ADMIN'),null)).toBe(false);
+  });
   it('keeps the workspace mounted during revalidation without granting cached admin access', async () => {
     const delayed = deferred<Profile>();
     let pending = false;
@@ -96,6 +102,7 @@ describe('same-account draft protection', () => {
     expect(current.loading).toBe(false);
     expect(current.profile?.id).toBe('owner');
     expect(canAccessAdmin('owner', current.profile, current.profileVerified)).toBe(false);
+    expect(canKeepAdminScreen('owner',current.profile,current.error)).toBe(true);
     delayed.resolve(profile('owner', 'GLOBAL_ADMIN')); await refresh;
     expect(controller.getSnapshot().profileVerified).toBe(true);
   });
@@ -108,6 +115,7 @@ describe('same-account draft protection', () => {
     expect(current.profile?.id).toBe('owner');
     expect(current.loading).toBe(false); expect(current.error).toBe('Offline');
     expect(canAccessAdmin('owner', current.profile, current.profileVerified)).toBe(false);
+    expect(canKeepAdminScreen('owner',current.profile,current.error)).toBe(false);
   });
 });
 

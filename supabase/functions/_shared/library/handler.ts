@@ -33,8 +33,12 @@ export function createLibraryHandler(services: GatewayServices, provider: Fetche
         } catch (error) { await rpc('library_sync_cancel', { p_actor: actor, p_run: run }).catch(() => {}); throw error; }
       }
       if (!uuid(body.work_id)) return json({ error: 'Select a catalog work.' }, 400);
-      const work = record(await rpc('library_work_server', { p_actor: actor, p_id: body.work_id, p_admin_only: ['detail', 'preview', 'review_section', 'shortlist'].includes(String(body.action)) }));
+      const work = record(await rpc('library_work_server', { p_actor: actor, p_id: body.work_id, p_admin_only: ['detail', 'edition_catalog', 'preview', 'review_section', 'shortlist'].includes(String(body.action)) }));
       const title = required(work.title);
+      if(body.action==='edition_catalog') {
+        await rpc('library_register_editions',{p_actor:actor,p_work:body.work_id,p_editions:await identifyEditions(String(work.id),await getVersions(provider,title))});
+        return json({checked:true});
+      }
       if(body.action==='shortlist') {
         const args={p_actor:actor,p_work:body.work_id};const cached=await rpc('library_shortlist_snapshot',args);
         if(cached&&body.refresh!=='true')return json({shortlist:cached});

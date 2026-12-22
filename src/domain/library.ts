@@ -8,6 +8,8 @@ export interface Selection { id: string; approved: boolean; category_keys: strin
 export interface DraftSelection extends Selection { next: boolean }
 export interface Edition { versionTitle: string; language: string; languageFamilyName: string; license: string; versionSource: string; version_key?: string; allowed?: boolean; preferred?: boolean; hebrewTitle?: string; notes?: string }
 export interface EditionUsage { work_id:string; title:string; he_title:string; preferred:boolean }
+export interface BulkEditionTarget { id:string; title:string; he_title:string; approved:boolean; version_key:string|null; allowed:boolean; preferred:boolean; needs_check:boolean; blocked:boolean }
+export interface BulkEditionPreview { revision:number; works:BulkEditionTarget[] }
 export interface EditionChoice extends Edition { version_key: string; allowed: boolean; preferred: boolean; allowed_elsewhere?:EditionUsage[] }
 export interface ContentSection { label: string; reference: string; sample: string; segments: number; children: ContentSection[] }
 export interface WorkInspection { metadata: Record<string, unknown>; contents: ContentSection[]; revision: number; editions: EditionChoice[] }

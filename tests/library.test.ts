@@ -5,6 +5,17 @@ import { resolveReference, getVersions, fetchExactText } from '../supabase/funct
 import { createLibraryHandler } from '../supabase/functions/_shared/library/handler';
 import { selectionCounts } from '../src/domain/library';
 describe('Sefaria catalog and boundaries', () => {
+  it('checks edition metadata for bulk review without fetching text or creating approvals', async()=>{
+    const calls:string[]=[];
+    const provider=vi.fn(async()=>fixture.versions);
+    const handler=createLibraryHandler({authenticate:async()=>'actor',rpc:async(name,args)=>{calls.push(name);if(name==='library_work_server'){expect(args.p_admin_only).toBe(true);return {id:'40000000-0000-0000-0000-000000000001',title:'Genesis'};}return null;}},provider);
+    const response=await handler(new Request('https://local',{method:'POST',headers:{Authorization:'Bearer test'},body:JSON.stringify({action:'edition_catalog',work_id:'40000000-0000-0000-0000-000000000001'})}));
+    expect(response.status).toBe(200);expect(calls).toEqual(['library_work_server','library_register_editions']);expect(provider).toHaveBeenCalledTimes(1);
+  });
+  it('denies edition catalog discovery for a non-admin before requesting provider metadata',async()=>{
+    const provider=vi.fn();const handler=createLibraryHandler({authenticate:async()=>'actor',rpc:async()=>{throw {code:'42501'};}},provider);
+    const response=await handler(new Request('https://local',{method:'POST',headers:{Authorization:'Bearer test'},body:JSON.stringify({action:'edition_catalog',work_id:'40000000-0000-0000-0000-000000000001'})}));expect(response.status).toBe(403);expect(provider).not.toHaveBeenCalled();
+  });
   it('normalizes real Hebrew, commentary, complex and Talmud catalog works', () => { const c = normalizeCatalog(fixture.catalog); expect(c.works).toHaveLength(4); expect(c.works.find(w => w.title === 'Genesis')?.he_title).toBe('בראשית'); expect(c.works.find(w => w.title === 'Rashi on Genesis')?.authors).toEqual([{ en: 'Rashi', he: 'רש״י', slug: 'rashi' }]); expect(fixture.indexes.complex.schema.nodes.length).toBeGreaterThan(1); });
   it('preserves empty provider categories without inventing books', () => { const c = normalizeCatalog([...fixture.catalog, { category: 'Empty', heCategory: 'ריק' }]); expect(c.categories.some(x => x.title === 'Empty')).toBe(true); expect(c.works).toHaveLength(4); });
   it('deduplicates exact canonical titles with every category placement', () => { const first = normalizeCatalog(fixture.catalog).works[0]; const c = normalizeCatalog([{ category: 'A', contents: [{ title: first.title }] }, { category: 'B', contents: [{ title: first.title }] }]); expect(c.works).toHaveLength(1); expect(c.works[0].category_keys).toHaveLength(2); });

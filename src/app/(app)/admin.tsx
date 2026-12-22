@@ -8,7 +8,7 @@ import { messageOf } from '../../services/auth/controller';
 import { Choice, SectionTitle } from '../../components/learning-ui';
 import { Button, Card, Eyebrow, Field, Heading, Notice, Paragraph, Screen } from '../../components/ui';
 export default function Admin() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, keepAdminScreen } = useAuth();
   const [configuration, setConfiguration] = useState<PolicyConfiguration | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [scope, setScope] = useState<SourceScope>('WORK'); const [key, setKey] = useState('');
@@ -34,7 +34,7 @@ export default function Admin() {
     } catch (failure) { setError(messageOf(failure)); }
     finally { setBusy(false); }
   }
-  if (!isAdmin) return <Redirect href="/" />;
+  if (!keepAdminScreen) return <Redirect href="/" />;
   return <Screen><Eyebrow>GLOBAL ADMIN</Eyebrow><Heading>Source stewardship.</Heading>
     <Button title="Open Source Library" onPress={() => router.push('/source-library')} />
     <Paragraph>Any matching EXCLUDED rule wins. Otherwise: version, work, author, then category; a more specific category wins within that level. No matching rule means deny.</Paragraph>

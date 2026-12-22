@@ -10,3 +10,8 @@ export type SourcePolicyState = 'APPROVED' | 'ON_REQUEST' | 'EXCLUDED';
 export function canAccessAdmin(userId: string | undefined, profile: Profile | null, profileVerified = true) {
   return profileVerified && !!userId && profile?.id === userId && profile.role === 'GLOBAL_ADMIN';
 }
+
+// Preserve navigation during a same-account recheck, without authorizing actions.
+export function canKeepAdminScreen(userId: string | undefined, profile: Profile | null, error: string | null) {
+  return !error && canAccessAdmin(userId, profile);
+}

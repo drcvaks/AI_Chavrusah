@@ -10,7 +10,7 @@ import { LibraryInspector } from '../../components/LibraryInspector';
 import { messageOf } from '../../services/auth/controller';
 
 export default function SourceLibrary() {
-  const { isAdmin } = useAuth(); const { width, height } = useWindowDimensions(); const wide = width >= 1000;
+  const { isAdmin, keepAdminScreen } = useAuth(); const { width, height } = useWindowDimensions(); const wide = width >= 1000;
   const [overview, setOverview] = useState<LibraryOverview | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [branches, setBranches] = useState<Record<string, LibraryPage>>({});
@@ -83,7 +83,7 @@ export default function SourceLibrary() {
       </View>}
     </View>;
   }
-  if (!isAdmin) return <Redirect href="/" />;
+  if (!keepAdminScreen) return <Redirect href="/" />;
   const panelHeight = Math.max(460, height - 280);
   return <Screen maxWidth={1480}>
     <View style={{ gap: 8 }}><Eyebrow>GLOBAL ADMIN · SEFARIA</Eyebrow><Heading>Source Library</Heading><Paragraph>Browse on the left. Select a work to inspect its contents, sample editions, and choose the Hebrew texts and translations available to learners.</Paragraph></View>
@@ -108,7 +108,7 @@ export default function SourceLibrary() {
       </Card>}
       {(wide || mobileDetail) && <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : '100%', minWidth: 0 }}>
         <ScrollView nestedScrollEnabled style={wide ? { maxHeight: panelHeight + 240 } : undefined} contentContainerStyle={{ paddingBottom: 16 }} keyboardShouldPersistTaps="handled">
-          {selected ? <LibraryInspector key={selected.id} work={selected} policyRevision={overview?.revision ?? 0} blocked={!!dirty || busy} onSaved={async () => { await refresh(); setNotice('Edition choices saved. Learners can use only the allowed editions.'); }} onDirty={reportDirty} onReview={() => setChanges(previous => ({ ...previous, [selected.id]: { id: selected.id, approved: false, category_keys: selected.category_keys, next: false } }))} /> : <Card><SectionTitle>Select a work</SectionTitle><Paragraph>Expand Tanakh → Torah to see Genesis, Exodus, Leviticus, Numbers and Deuteronomy. Select a name to show its preview here. Checkboxes control work approval; edition choices are saved separately.</Paragraph></Card>}
+          {selected ? <LibraryInspector key={selected.id} work={selected} categories={overview?.categories ?? []} policyRevision={overview?.revision ?? 0} blocked={!!dirty || busy} onSaved={async () => { await refresh(); setNotice('Edition choices saved. Learners can use only the allowed editions.'); }} onDirty={reportDirty} onReview={() => setChanges(previous => ({ ...previous, [selected.id]: { id: selected.id, approved: false, category_keys: selected.category_keys, next: false } }))} /> : <Card><SectionTitle>Select a work</SectionTitle><Paragraph>Expand Tanakh → Torah to see Genesis, Exodus, Leviticus, Numbers and Deuteronomy. Select a name to show its preview here. Checkboxes control work approval; edition choices are saved separately.</Paragraph></Card>}
         </ScrollView>
       </View>}
     </View>

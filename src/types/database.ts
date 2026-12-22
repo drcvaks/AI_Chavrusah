@@ -386,6 +386,7 @@ export type Database = {
           active: boolean
           authors: NonNullable<Json>
           current_approval_id: string | null
+          editions_checked_at: string | null
           first_seen_at: string
           he_title: string
           id: string
@@ -402,6 +403,7 @@ export type Database = {
           active?: boolean
           authors?: NonNullable<Json>
           current_approval_id?: string | null
+          editions_checked_at?: string | null
           first_seen_at?: string
           he_title?: string
           id?: string
@@ -417,6 +419,7 @@ export type Database = {
           active?: boolean
           authors?: NonNullable<Json>
           current_approval_id?: string | null
+          editions_checked_at?: string | null
           first_seen_at?: string
           he_title?: string
           id?: string
@@ -1105,7 +1108,21 @@ export type Database = {
         Args: { p_actor: string; p_session: string; p_work: string }
         Returns: Json
       }
+      library_apply_edition: {
+        Args: {
+          p_category: string
+          p_default?: boolean
+          p_expected_revision: number
+          p_version: string
+          p_work_ids: string[]
+        }
+        Returns: Json
+      }
       library_available: { Args: Record<PropertyKey, never>; Returns: Json }
+      library_bulk_edition_targets: {
+        Args: { p_category: string; p_version: string }
+        Returns: Json
+      }
       library_category_selection: {
         Args: { p_category: string }
         Returns: Json
