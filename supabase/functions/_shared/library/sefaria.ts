@@ -1,8 +1,8 @@
 import { record, required, textSegments } from './catalog.ts';
 export type Fetcher = (url: string) => Promise<unknown>;
-export async function sefariaFetch(path: string): Promise<unknown> {
+export async function sefariaFetch(path: string,timeout=45000): Promise<unknown> {
   if (!path.startsWith('/api/')) throw new Error('Invalid provider path.');
-  const response = await fetch('https://www.sefaria.org' + path, { headers: { 'User-Agent': 'AI-Chavrusah/0.1 (approved source library)' }, signal: AbortSignal.timeout(45000), redirect: 'error' });
+  const response = await fetch('https://www.sefaria.org' + path, { headers: { 'User-Agent': 'AI-Chavrusah/0.1 (approved source library)' }, signal: AbortSignal.timeout(timeout), redirect: 'error' });
   if (!response.ok) throw new Error(`Sefaria request failed (${response.status}). Try again later.`);
   const limit = path.startsWith('/api/index?') ? 12000000 : 2000000;
   if (Number(response.headers.get('content-length')) > limit) throw new Error('Sefaria response too large.');

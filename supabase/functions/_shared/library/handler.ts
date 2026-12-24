@@ -53,8 +53,9 @@ export function createLibraryHandler(services: GatewayServices, provider: Fetche
           metadata = fresh;
           await rpc('library_metadata', { p_actor: actor, p_id: body.work_id, p_metadata: metadata });
         }
-        const [shape, allEditions] = await Promise.all([provider('/api/shape/' + encodeURIComponent(title)), getVersions(provider, title)]);
-        await rpc('library_register_editions', { p_actor: actor, p_work: body.work_id, p_editions: await identifyEditions(String(work.id), allEditions) });
+        const freshEditions=Date.now()-Date.parse(String(work.editions_checked_at))<7*86400000;
+        const [shape, allEditions] = await Promise.all([provider('/api/shape/' + encodeURIComponent(title)),freshEditions?Promise.resolve(null):getVersions(provider, title)]);
+        if(allEditions)await rpc('library_register_editions', { p_actor: actor, p_work: body.work_id, p_editions: await identifyEditions(String(work.id), allEditions) });
         const configuration = record(await rpc('library_edition_config', { p_actor: actor, p_work: body.work_id }));
         return json({ metadata, contents: contentSections(shape, record(metadata)), ...configuration });
       }

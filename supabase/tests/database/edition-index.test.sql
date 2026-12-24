@@ -1,0 +1,56 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
+select plan(25);
+delete from private.edition_index_jobs;
+update private.edition_index_settings set worker_token=repeat('x',72) where singleton;
+insert into auth.users(id,email,raw_user_meta_data) values
+ ('b0000000-0000-0000-0000-000000000001','index-sql-admin@example.invalid','{"display_name":"Index SQL admin"}'),
+ ('b0000000-0000-0000-0000-000000000002','index-sql-user@example.invalid','{"display_name":"Index SQL learner"}');
+update profiles set role='GLOBAL_ADMIN' where id='b0000000-0000-0000-0000-000000000001';
+insert into library_categories(key,path,title,position) values('index-fixture',array['INDEX FIXTURE'],'INDEX FIXTURE',0);
+insert into library_works(id,title,paths,policy_category_keys,metadata)
+ select ('b1000000-0000-0000-0000-'||lpad(n::text,12,'0'))::uuid,'SYNTHETIC index '||n,'[["INDEX FIXTURE"]]',array['sefaria/index-fixture'],jsonb_build_object('order',n) from generate_series(1,4)n;
+insert into library_memberships(work_id,category_key) select id,'index-fixture' from library_works where id::text like 'b1000000-%';
+select library_register_editions('b0000000-0000-0000-0000-000000000001',('b1000000-0000-0000-0000-'||lpad(n::text,12,'0'))::uuid,
+ jsonb_build_array(jsonb_build_object('version_key','index:'||n,'versionTitle','SYNTHETIC shared','language','he','languageFamilyName','hebrew','license','Synthetic'))) from unnest(array[1,2,4])n;
+update library_works set editions_checked_at=now()-interval '8 days' where id='b1000000-0000-0000-0000-000000000002';
+update library_works set editions_checked_at=now()-interval '31 days' where id='b1000000-0000-0000-0000-000000000004';
+select is(library_edition_export_import('b0000000-0000-0000-0000-000000000001',now(),'[{"title":"SYNTHETIC index 3","bucket":"he","filename":"SYNTHETIC shared"}]'),1,'Export discovery import matches a canonical work');
+select is((select count(*)::integer from library_editions where work_id='b1000000-0000-0000-0000-000000000003'),0,'Sanitized export filenames never become trusted edition identities');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b0000000-0000-0000-0000-000000000001',true);
+select library_save_editions('b1000000-0000-0000-0000-000000000001',(library_overview()->>'revision')::bigint,'[{"version_key":"index:1","allowed":true,"preferred":true}]');
+select is((select w->>'needs_check' from jsonb_array_elements(library_bulk_edition_targets('index:1','index-fixture')->'works')w where w->>'id'='b1000000-0000-0000-0000-000000000002'),'false','Last known metadata remains usable during background refresh');
+select is((select w->>'needs_check' from jsonb_array_elements(library_bulk_edition_targets('index:1','index-fixture')->'works')w where w->>'id'='b1000000-0000-0000-0000-000000000004'),'true','Expired metadata cannot be applied without refresh');
+select library_edition_index_request('index-fixture','index:1');
+select is(library_edition_index_status('index-fixture')->>'queued','3','Only missing or stale works are queued');
+select is(library_edition_index_status('index-fixture')->>'indexed','3','Coverage includes already verified metadata');
+select is(library_edition_index_status('index-fixture')->>'fresh','1','Freshness is reported independently of coverage');
+select throws_like($q$select * from private.edition_index_settings$q$,'%permission denied%','Even an admin client cannot read the worker secret');
+select throws_like($q$select library_edition_index_claim(repeat('x',72))$q$,'%permission denied%','Admin clients cannot impersonate the worker RPC');
+reset role;
+select is((select priority from private.edition_index_jobs where work_id='b1000000-0000-0000-0000-000000000003'),0,'Export discovery prioritizes matching work without approving it');
+select throws_ok($q$select library_edition_index_claim('bad')$q$,'42501','Worker access denied','Invalid worker token is rejected');
+create temporary table index_claims as select library_edition_index_claim(repeat('x',72)) tasks;
+select is(jsonb_array_length((select tasks from index_claims)),3,'Worker claims a bounded ready batch');
+select is(jsonb_array_length(library_edition_index_claim(repeat('x',72))),0,'Concurrent workers cannot claim the same lease');
+select is(library_edition_index_finish('b1000000-0000-0000-0000-000000000003','b2000000-0000-0000-0000-000000000001','[]'),false,'Forged lease cannot publish metadata');
+select ok(library_edition_index_finish('b1000000-0000-0000-0000-000000000003',(select (t->>'lease')::uuid from index_claims,jsonb_array_elements(tasks)t where t->>'work_id'='b1000000-0000-0000-0000-000000000003'),'[{"version_key":"index:3","versionTitle":"SYNTHETIC shared","language":"he","languageFamilyName":"hebrew","license":"Synthetic"}]'),'Current lease publishes authoritative metadata');
+select is((select count(*)::integer from library_edition_events where version_key='index:3'),0,'Indexing creates no edition approvals');
+select is((select current_approval_id from library_works where id='b1000000-0000-0000-0000-000000000003'),null::uuid,'Indexing creates no book approval');
+select ok(library_edition_index_finish('b1000000-0000-0000-0000-000000000004',(select (t->>'lease')::uuid from index_claims,jsonb_array_elements(tasks)t where t->>'work_id'='b1000000-0000-0000-0000-000000000004'),null),'Failed fetch schedules retry');
+select ok((select state='queued' and retry_at>now() from private.edition_index_jobs where work_id='b1000000-0000-0000-0000-000000000004'),'Retry has backoff rather than a tight loop');
+select is((select count(*)::integer from library_editions where version_key='index:4' and active),1,'Failed refresh preserves the prior edition index');
+update private.edition_index_jobs set started_at=now()-interval '4 minutes' where work_id='b1000000-0000-0000-0000-000000000002';
+select is(jsonb_array_length(library_edition_index_claim(repeat('x',72))),1,'Expired worker lease is recovered');
+select is(library_edition_index_finish('b1000000-0000-0000-0000-000000000002',(select (t->>'lease')::uuid from index_claims,jsonb_array_elements(tasks)t where t->>'work_id'='b1000000-0000-0000-0000-000000000002'),'[]'),false,'Late result from the old lease is discarded');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b0000000-0000-0000-0000-000000000002',true);
+select throws_ok($q$select library_edition_index_status('index-fixture')$q$,'42501','Admin required','Learner cannot inspect admin index coverage');
+select throws_ok($q$select library_edition_index_request('index-fixture')$q$,'42501','Admin required','Learner cannot queue refreshes');
+set local role anon;
+select throws_like($q$select library_edition_index_status('index-fixture')$q$,'%permission denied%','Anonymous clients cannot inspect index status');
+reset role;
+select * from finish();
+rollback;

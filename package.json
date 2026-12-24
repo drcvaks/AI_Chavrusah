@@ -18,6 +18,7 @@
     "test:library:hosted": "node --env-file=.env scripts/test-hosted-library.mjs",
     "test:reader:hosted": "node --env-file=.env scripts/test-hosted-reader.mjs",
     "admin:promote": "node scripts/promote-admin.mjs",
+    "edition-index:sync": "node --env-file=.env scripts/sync-edition-index.mjs",
     "export:web": "expo export --platform web",
     "export:android": "expo export --platform android"
   },

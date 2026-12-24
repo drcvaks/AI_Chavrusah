@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Modal, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { BulkEditionPreview, EditionChoice, LibraryCategory, LibraryWork } from '../domain/library';
-import { applyEdition, bulkEditionTargets, checkEditionCatalog } from '../services/library';
+import { applyEdition, bulkEditionTargets, requestEditionIndex } from '../services/library';
 import { messageOf } from '../services/auth/controller';
 import { Button, Card, colors, Field, Notice, Paragraph } from './ui';
 import { Choice, SectionTitle } from './learning-ui';
@@ -23,13 +23,16 @@ export function BulkEditionReview({work,editions,categories,blocked,onSaved}:{wo
     setCategory(scope);setStage('REVIEW');setPreview(null);setSelected([]);setMakeDefault(false);setQuery('');setError(null);setWorking(true);setProgress('Finding books…');
     try{
       const initial=await bulkEditionTargets(edition.version_key,scope.key);if(run!==generation.current)return;
-      const pending=initial.works.filter(w=>w.needs_check&&!w.blocked);let next=0,done=0,failed=0;
-      const worker=async()=>{while(next<pending.length&&run===generation.current){const target=pending[next++];try{await checkEditionCatalog(target.id);}catch{failed++;}done++;if(run===generation.current)setProgress(`Checking editions: ${done} / ${pending.length}${failed?` · ${failed} unavailable`:''}`);}};
-      await Promise.all([worker(),worker()]);if(run!==generation.current)return;
-      const result=await bulkEditionTargets(edition.version_key,scope.key);if(run!==generation.current)return;
-      setPreview(result);if(failed)setError(`${failed} books could not be checked. They are unavailable for this apply; you can retry the review.`);
+      setPreview(initial);
+      if(initial.index&&initial.index.fresh<initial.index.total)void requestEditionIndex(scope.key,edition.version_key).then(index=>{if(run===generation.current)setPreview(p=>p?{...p,index}:p);}).catch(()=>{if(run===generation.current)setError('Background refresh could not start. Stored matches are still available; retry the refresh.');});
     }catch(e){if(run===generation.current)setError(messageOf(e));}finally{if(run===generation.current)setWorking(false);}
   }
+  useEffect(()=>{
+    if(!open||stage!=='REVIEW'||!category||!edition||saving||selected.length||!preview?.index||!(preview.index.queued+preview.index.running))return;
+    let active=true;const run=generation.current;
+    const timer=setInterval(()=>{void bulkEditionTargets(edition.version_key,category.key).then(next=>{if(active&&run===generation.current)setPreview(next);}).catch(()=>{});},5000);
+    return()=>{active=false;clearInterval(timer);};
+  },[open,stage,category,edition,saving,selected.length,preview?.index]);
   const matches=preview?.works.filter(w=>!!w.version_key&&!w.blocked&&!w.needs_check)??[];
   const visible=(showUnavailable?preview?.works??[]:matches).filter(w=>`${w.title} ${w.he_title}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   const scopes=categories.filter(c=>query.trim()?c.path.join(' / ').toLocaleLowerCase().includes(query.toLocaleLowerCase()):work.category_keys.includes(c.key)).slice(0,40);
@@ -55,8 +58,11 @@ export function BulkEditionReview({work,editions,categories,blocked,onSaved}:{wo
           <Text style={{color:colors.ink,fontWeight:'600'}}>Scope: {category?.path.join(' / ')}</Text>
           {working?<Notice>{progress} · No approvals are being changed.</Notice>:<>
             <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button title="Change category" secondary disabled={saving} onPress={()=>{setStage('CATEGORY');setQuery('');setPreview(null);}}/>
-            {category&&<Button title="Recheck matches" secondary disabled={saving} onPress={()=>{void prepare(category);}}/>}</View>
+            {category&&<Button title="Reload index matches" secondary disabled={saving} onPress={()=>{void prepare(category);}}/>}</View>
             {preview&&<>
+              {preview.index&&<><Notice>Shared edition index: {preview.index.indexed} / {preview.index.total} books indexed · {preview.index.queued+preview.index.running} refreshing in the background{preview.index.failed?` · ${preview.index.failed} need a retry`:''}. Matches update automatically until you select books.</Notice>
+                <Button title="Refresh scope in background" secondary disabled={saving} onPress={()=>{if(!category||!edition)return;void requestEditionIndex(category.key,edition.version_key,true).then(index=>setPreview(p=>p?{...p,index}:p)).catch(e=>setError(messageOf(e)));}}/>
+              </>}
               <Paragraph>Review: {matches.length} exact matches · {preview.works.length-matches.length} unavailable or blocked · {selected.length} selected. Applying an edition also approves the checked books for learning.</Paragraph>
               <Choice label="Also make this the default edition" selected={makeDefault} disabled={saving} onPress={()=>setMakeDefault(v=>!v)}/>
               {makeDefault&&<Notice>This replaces the default for this language in checked books. Other allowed editions remain allowed.</Notice>}

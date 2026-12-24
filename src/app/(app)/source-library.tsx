@@ -8,6 +8,7 @@ import { Button, Card, colors, Eyebrow, Field, Heading, Notice, Paragraph, Scree
 import { Choice, SectionTitle } from '../../components/learning-ui';
 import { LibraryInspector } from '../../components/LibraryInspector';
 import { messageOf } from '../../services/auth/controller';
+import { EditionIndexPanel } from '../../components/EditionIndexPanel';
 
 export default function SourceLibrary() {
   const { isAdmin, keepAdminScreen } = useAuth(); const { width, height } = useWindowDimensions(); const wide = width >= 1000;
@@ -102,6 +103,7 @@ export default function SourceLibrary() {
       <Button title="Synchronize catalog" secondary disabled={busy || !!dirty || editionDirty} onPress={() => { void act(async () => { const result = await syncLibrary(); await refresh(); setNotice(`Synchronized ${result.work_count} works. ${result.new_count} new works remain unapproved.`); }); }} />
     </View>
     {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
+    <EditionIndexPanel/>
     {!wide && selected && <Button title={mobileDetail ? 'Back to library browser' : `Show ${selected.title}`} secondary onPress={() => setMobileDetail(x => !x)} />}
     <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: 'flex-start', gap: 20 }}>
       {(wide || !mobileDetail || !selected) && <Card style={{ width: wide ? 360 : '100%', padding: 16, gap: 12 }}>

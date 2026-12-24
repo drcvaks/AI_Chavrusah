@@ -1140,6 +1140,28 @@ export type Database = {
         Args: { p_actor: string; p_work: string }
         Returns: Json
       }
+      library_edition_export_import: {
+        Args: {
+          p_actor: string
+          p_exported_at: string
+          p_final?: boolean
+          p_rows: Json
+        }
+        Returns: number
+      }
+      library_edition_index_claim: { Args: { p_token: string }; Returns: Json }
+      library_edition_index_finish: {
+        Args: { p_editions?: Json; p_lease: string; p_work: string }
+        Returns: boolean
+      }
+      library_edition_index_request: {
+        Args: { p_category?: string; p_force?: boolean; p_version?: string }
+        Returns: Json
+      }
+      library_edition_index_status: {
+        Args: { p_category?: string }
+        Returns: Json
+      }
       library_get_work: { Args: { p_id: string }; Returns: Json }
       library_import: {
         Args: { p_actor: string; p_catalog: Json }
