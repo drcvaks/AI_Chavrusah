@@ -24,3 +24,8 @@ export function preferredEdition(editions: Edition[]) {
 export function selectionCounts(category: LibraryCategory, changes: Record<string, DraftSelection>) {
   return category.approved + Object.values(changes).filter(c => c.category_keys.includes(category.key)).reduce((n, c) => n + Number(c.next) - Number(c.approved), 0);
 }
+export function filteredCategoryCounts(category:LibraryCategory,changes:Record<string,DraftSelection>,status:LibraryStatus){
+  if(status!=='APPROVED'&&status!=='UNAPPROVED')return {total:category.total,checked:selectionCounts(category,changes)};
+  const approved=status==='APPROVED',total=approved?category.approved:category.total-category.approved;
+  return {total,checked:(approved?total:0)+Object.values(changes).filter(c=>c.category_keys.includes(category.key)&&c.approved===approved).reduce((n,c)=>n+Number(c.next)-Number(c.approved),0)};
+}

@@ -28,7 +28,7 @@ select is(library_apply_edition('bulk:1','bulk-fixture',(library_overview()->>'r
 select is((select count(*)::integer from library_editions e join library_edition_events s on s.id=e.current_selection_id where e.version_key in ('bulk:2','bulk:3') and s.allowed),2,'Both checked targets become allowed');
 select is((select s.preferred from library_editions e join library_edition_events s on s.id=e.current_selection_id where e.version_key='bulk:old'),true,'Allow-only preserves the existing default');
 select is((select s.preferred from library_editions e join library_edition_events s on s.id=e.current_selection_id where e.version_key='bulk:3'),false,'Allow-only does not create a default');
-select is((select count(*)::integer from library_works where id in ('91000000-0000-0000-0000-000000000002','91000000-0000-0000-0000-000000000003') and current_approval_id is not null),0,'Bulk edition approval does not approve works');
+select is((select count(*)::integer from library_works where id in ('91000000-0000-0000-0000-000000000002','91000000-0000-0000-0000-000000000003') and current_approval_id is not null),2,'Bulk edition approval also approves the checked works');
 select library_apply_edition('bulk:1','bulk-fixture',(library_overview()->>'revision')::bigint,array['91000000-0000-0000-0000-000000000003']::uuid[],true);
 select is((select s.preferred from library_editions e join library_edition_events s on s.id=e.current_selection_id where e.version_key='bulk:3'),true,'Explicit default option replaces the language default');
 select is((select s.allowed and not s.preferred from library_editions e join library_edition_events s on s.id=e.current_selection_id where e.version_key='bulk:old'),true,'Previous default remains an allowed alternative');

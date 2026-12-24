@@ -62,7 +62,7 @@ export function AdminSectionReader(props: Props) {
   const body = <View style={{ gap: 12 }}>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}><SectionTitle>{props.title} · Section review</SectionTitle>
       <Button title={focused ? 'Return to library' : 'Focus reader'} secondary onPress={() => setFocused(x => !x)} /></View>
-    <Text style={{ color: colors.muted, fontSize: 13 }}>ADMIN REVIEW · Previewing does not approve an edition or create accepted learning evidence.</Text>
+    <Text style={{ color: colors.muted, fontSize: 13 }}>ADMIN REVIEW · Previewing creates no approval or learning evidence. Saving an allowed edition also approves this book.</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
       <Button title="Previous section" secondary disabled={current <= 0} onPress={() => chooseSection(sections[current - 1].reference)} />
       <View style={{ flex: 1, minWidth: 170 }}><Button title={reference || 'Choose chapter / section'} onPress={() => open('sections')} /></View>

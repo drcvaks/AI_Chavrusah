@@ -1,5 +1,5 @@
 import { requireSupabase } from '../../lib/supabase';
-import type { AdminPreview, BulkEditionPreview, ContentSection, Edition, EditionChoice, LibraryOverview, LibraryPage, LibraryStatus, LibrarySync, SectionReview, Selection, WorkInspection, ShortlistSnapshot, LinkedSourceGroup } from '../../domain/library';
+import type { AdminPreview, BulkEditionPreview, ContentSection, Edition, EditionChoice, LibraryOverview, LibraryPage, LibraryStatus, LibrarySync, LibraryWork, SectionReview, Selection, WorkInspection, ShortlistSnapshot, LinkedSourceGroup } from '../../domain/library';
 import type { SourceHit } from '../../domain/sources';
 import { retryableRead } from '../read-retry';
 function fail(error: { code?: string; message: string } | null) { if (error) throw new Error(error.code === 'PT409' ? 'The library changed elsewhere. Your draft is retained; reload before saving.' : error.message); }
@@ -17,7 +17,8 @@ async function invoke<T>(body: Record<string, string>): Promise<T> {
 export async function syncLibrary() { return (await invoke<{ sync: LibrarySync }>({ action: 'sync' })).sync; }
 export async function inspectWork(id: string) { return (await invoke<{ metadata: Record<string, unknown> }>({ action: 'detail', work_id: id })).metadata; }
 export async function inspectLibraryWork(id: string) { return invoke<WorkInspection>({ action: 'detail', work_id: id }); }
-export async function treeWorks(category: string, offset = 0) { const { data, error } = await requireSupabase().rpc('library_tree_works', { p_category: category, p_offset: offset }); fail(error); return data as unknown as LibraryPage; }
+export async function treeWorks(category: string, offset = 0,status:LibraryStatus='ALL') { const { data, error } = await requireSupabase().rpc('library_tree_works', { p_category: category, p_offset: offset,p_status:status }); fail(error); return data as unknown as LibraryPage; }
+export async function getLibraryWork(id:string){const {data,error}=await requireSupabase().rpc('library_get_work',{p_id:id});fail(error);return data as unknown as LibraryWork|null;}
 export async function bulkEditionTargets(version:string,category:string){const {data,error}=await requireSupabase().rpc('library_bulk_edition_targets',{p_version:version,p_category:category});fail(error);return data as unknown as BulkEditionPreview;}
 export async function checkEditionCatalog(workId:string){return invoke<{checked:boolean}>({action:'edition_catalog',work_id:workId});}
 export async function applyEdition(version:string,category:string,revision:number,ids:string[],makeDefault:boolean){const {data,error}=await requireSupabase().rpc('library_apply_edition',{p_version:version,p_category:category,p_expected_revision:revision,p_work_ids:ids,p_default:makeDefault});fail(error);return data as {applied:number;revision:number};}

@@ -3,8 +3,15 @@ import fixture from './fixtures/sefaria-metadata.json';
 import { normalizeCatalog, plainText } from '../supabase/functions/_shared/library/catalog';
 import { resolveReference, getVersions, fetchExactText } from '../supabase/functions/_shared/library/sefaria';
 import { createLibraryHandler } from '../supabase/functions/_shared/library/handler';
-import { selectionCounts } from '../src/domain/library';
+import { filteredCategoryCounts, selectionCounts } from '../src/domain/library';
 describe('Sefaria catalog and boundaries', () => {
+  it('counts only the active approval filter when staging category changes',()=>{
+    const category={key:'c',parent_key:null,path:['C'],title:'C',he_title:'',position:0,total:5,approved:2};
+    const changes={a:{id:'a',category_keys:['c'],approved:true,next:false},b:{id:'b',category_keys:['c'],approved:false,next:true}};
+    expect(filteredCategoryCounts(category,changes,'APPROVED')).toEqual({total:2,checked:1});
+    expect(filteredCategoryCounts(category,changes,'UNAPPROVED')).toEqual({total:3,checked:1});
+    expect(filteredCategoryCounts(category,changes,'ALL')).toEqual({total:5,checked:2});
+  });
   it('checks edition metadata for bulk review without fetching text or creating approvals', async()=>{
     const calls:string[]=[];
     const provider=vi.fn(async()=>fixture.versions);

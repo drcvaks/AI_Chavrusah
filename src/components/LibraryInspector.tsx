@@ -12,7 +12,7 @@ import { EditionUsageHint } from './EditionUsageHint';
 import { orderReviewEditions } from '../domain/edition-hints';
 import { BulkEditionReview } from './BulkEditionReview';
 
-export function LibraryInspector({ work, categories, policyRevision, blocked, onSaved, onDirty, onReview }: { work: LibraryWork; categories:LibraryCategory[]; policyRevision: number; blocked: boolean; onSaved: () => Promise<void>; onDirty: (dirty: boolean) => void; onReview: () => void }) {
+export function LibraryInspector({ work, categories, policyRevision, blocked, onSaved, onDirty, onReview,onSetApproval }: { work: LibraryWork; categories:LibraryCategory[]; policyRevision: number; blocked: boolean; onSaved: () => Promise<void>; onDirty: (dirty: boolean) => void; onReview: () => void;onSetApproval:(approved:boolean,revision:number)=>Promise<void> }) {
   const [inspection, setInspection] = useState<WorkInspection | null>(null); const [choices, setChoices] = useState<EditionChoice[]>([]);
   const [tab, setTab] = useState<'ABOUT' | 'CONTENTS' | 'EDITIONS'>('ABOUT');
   const [busy, setBusy] = useState(false); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null); const [notice, setNotice] = useState<string | null>(null);
@@ -49,14 +49,17 @@ export function LibraryInspector({ work, categories, policyRevision, blocked, on
   function save() { if (!inspection) return; void act(async () => {
     await saveEditionChoices(work.id, inspection.revision, choices);
     const current = await inspectLibraryWork(work.id); setInspection(current); setChoices(current.editions);
-    await onSaved(); setNotice('Edition choices saved. Your current review section is retained.');
+    await onSaved(); setNotice(choices.some(e=>e.allowed)?'Book and allowed editions saved. Your current review section is retained.':'Edition choices saved. No editions are available for learning.');
   }); }
   function discard() { if (inspection) setChoices(inspection.editions); setError(null); setNotice(null); }
   const languages = [...new Set(choices.map(e => e.languageFamilyName))].sort((a, b) => (a === 'hebrew' ? -1 : a === 'english' ? 0 : 1) - (b === 'hebrew' ? -1 : b === 'english' ? 0 : 1) || a.localeCompare(b));
   const filtered = orderReviewEditions(choices.filter(e => (language === 'ALL' || e.languageFamilyName === language) && `${e.versionTitle} ${e.hebrewTitle}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())),shortlistKeys);
   return <View style={{ gap: 16 }}>
-    <Card><SectionTitle>{work.title}</SectionTitle><Paragraph>{work.he_title}{'\n'}{work.approved ? 'Work approved' : 'Work not approved'}{work.excluded ? ' · Globally excluded' : ''}</Paragraph>
+    <Card><SectionTitle>{work.title}</SectionTitle><Paragraph>{work.he_title}{'\n'}{work.approved ? 'Book approved' : 'Book not approved'}{work.excluded ? ' · Globally excluded' : ''}</Paragraph>
       <Paragraph>{plainText(String(work.metadata.enShortDesc ?? ''))}</Paragraph>
+      {inspection&&<><Paragraph>{choices.filter(e=>e.allowed).length} allowed editions · {work.approved?(choices.some(e=>e.allowed)?'Ready for learning unless blocked by policy':'Choose an allowed edition to enable learning'):'Saving an allowed edition also approves this book.'}</Paragraph>
+        <Button title={work.approved?'Remove book approval':'Approve book for learning'} secondary disabled={blocked||busy||dirty||(!work.approved&&work.excluded)} onPress={()=>{void act(async()=>{await onSetApproval(!work.approved,Math.max(policyRevision,inspection.revision));const current=await inspectLibraryWork(work.id);setInspection(current);setChoices(current.editions);});}}/>
+      </>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(['ABOUT', 'CONTENTS', 'EDITIONS'] as const).map(value => <Choice key={value} label={value === 'ABOUT' ? 'Overview' : value === 'CONTENTS' ? 'Section reader' : 'Hebrew & translations'} selected={tab === value} onPress={() => setTab(value)} />)}</View>
     </Card>
     {loading && <Paragraph>Loading contents and edition metadata…</Paragraph>}{error && (tab !== 'CONTENTS' || !inspection) && <Notice error>{error}</Notice>}{notice && tab !== 'CONTENTS' && <Notice>{notice}</Notice>}
@@ -70,7 +73,7 @@ export function LibraryInspector({ work, categories, policyRevision, blocked, on
     {inspection&&<BulkEditionReview work={work} editions={inspection.editions} categories={categories} blocked={blocked||busy||dirty} onSaved={async()=>{await onSaved();const current=await inspectLibraryWork(work.id);setInspection(current);setChoices(current.editions);}}/>}
     {inspection && <View style={{ display: tab === 'CONTENTS' ? 'flex' : 'none' }}><AdminSectionReader workId={work.id} title={work.title} contents={inspection.contents} editions={choices} shortlistKeys={shortlistKeys} active={tab === 'CONTENTS'} hebrewKey={hebrewKey} englishKey={englishKey} onSelect={selectEdition}
       onAllow={(key, allowed) => edit(key, allowed, choices.find(e => e.version_key === key)?.preferred)} onDefault={key => edit(key, true, true)} onSave={save} onDiscard={discard} dirty={dirty} blocked={blocked} saving={busy} saveError={error} saveMessage={notice} /></View>}
-    {inspection && tab === 'EDITIONS' && <Card><SectionTitle>Allowed editions</SectionTitle><Paragraph>Choose the Hebrew texts and translations this app may use. Set one default per language. Editions allowed for other books appear first, with those books named. They still need your approval here.</Paragraph>
+    {inspection && tab === 'EDITIONS' && <Card><SectionTitle>Allowed editions</SectionTitle><Paragraph>Choose the Hebrew texts and translations this app may use. Saving any allowed edition also approves this book. Set one default per language. Editions allowed for other books appear first; they still need your approval here.</Paragraph>
       {blocked && <Notice>Save or discard the work selections on the left before editing editions.</Notice>}
       <Paragraph>{dirty ? 'Unsaved edition choices' : 'Edition choices saved'} · {choices.filter(e => e.allowed).length} allowed</Paragraph>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[...languages, 'ALL'].map(value => <Choice key={value} label={value === 'ALL' ? 'All languages' : value.charAt(0).toUpperCase() + value.slice(1)} selected={language === value} onPress={() => setLanguage(value)} />)}</View>

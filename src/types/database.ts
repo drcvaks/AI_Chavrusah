@@ -1140,6 +1140,7 @@ export type Database = {
         Args: { p_actor: string; p_work: string }
         Returns: Json
       }
+      library_get_work: { Args: { p_id: string }; Returns: Json }
       library_import: {
         Args: { p_actor: string; p_catalog: Json }
         Returns: Json
@@ -1217,7 +1218,7 @@ export type Database = {
         Returns: string
       }
       library_tree_works: {
-        Args: { p_category: string; p_offset?: number }
+        Args: { p_category: string; p_offset?: number; p_status?: string }
         Returns: Json
       }
       library_work_server: {
