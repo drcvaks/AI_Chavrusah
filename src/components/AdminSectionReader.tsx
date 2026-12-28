@@ -8,6 +8,7 @@ import { Choice, SectionTitle } from './learning-ui';
 import { messageOf } from '../services/auth/controller';
 import { orderReviewEditions } from '../domain/edition-hints';
 import { EditionUsageHint } from './EditionUsageHint';
+import { FormattedPassage } from './FormattedPassage';
 
 interface Props {
   workId: string; title: string; contents: ContentSection[]; editions: EditionChoice[]; active: boolean;
@@ -22,7 +23,7 @@ export function AdminSectionReader(props: Props) {
   const sections = useMemo(() => readableSections(contents), [contents]);
   const [reference, setReference] = useState(() => readableSections(contents)[0]?.reference ?? '');
   const [menu, setMenu] = useState<'sections' | 'hebrew' | 'english' | null>(null); const [search, setSearch] = useState('');
-  const [focused, setFocused] = useState(false); const [mode, setMode] = useState<'BOTH' | 'HEBREW' | 'ENGLISH'>('BOTH'); const [fontSize, setFontSize] = useState(19);
+  const [focused, setFocused] = useState(false); const [mode, setMode] = useState<'BOTH' | 'HEBREW' | 'ENGLISH'>('BOTH'); const [fontSize, setFontSize] = useState(21);
   const [loaded, setLoaded] = useState<{ key: string; review?: SectionReview; error?: string } | null>(null); const [reload, setReload] = useState(0);
   const scroll = useRef<ScrollView>(null);
   const requestKey = JSON.stringify([props.workId, reference, hebrewKey, englishKey, reload]);
@@ -40,7 +41,7 @@ export function AdminSectionReader(props: Props) {
   const result = loaded?.key === requestKey ? loaded : null;
   const review = result?.review;
   const rows = Array.from(new Set([...(review?.hebrew?.segments ?? []), ...(review?.english?.segments ?? [])].map(s => s.number))).sort((a, b) => a - b);
-  const heText = new Map(review?.hebrew?.segments.map(s => [s.number, s.text])); const enText = new Map(review?.english?.segments.map(s => [s.number, s.text]));
+  const heText = new Map(review?.hebrew?.segments.map(s => [s.number, s])); const enText = new Map(review?.english?.segments.map(s => [s.number, s]));
   function open(value: typeof menu) { setSearch(''); setMenu(value); }
   function chooseSection(value: string) { setReference(value); setMenu(null); scroll.current?.scrollTo({ y: 0, animated: false }); }
   function editionControl(family: 'hebrew' | 'english', edition?: EditionChoice) {
@@ -91,10 +92,10 @@ export function AdminSectionReader(props: Props) {
         {mode !== 'ENGLISH' && columnHeader('Hebrew · עברית', review?.hebrew, he)}{mode !== 'HEBREW' && columnHeader('English', review?.english, en)}
       </View>
       {review && rows.map(number => <View key={number} style={{ flexDirection: 'row', direction: 'ltr', alignItems: 'stretch', backgroundColor: number % 2 ? colors.white : '#FAF9F5', borderBottomWidth: 1, borderColor: colors.line }}>
-        {mode !== 'ENGLISH' && <View testID={`hebrew-segment-${number}`} style={{ flex: 1, padding: 14, minWidth: 0, borderRightWidth: mode === 'BOTH' ? 1 : 0, borderColor: colors.line }}><Text style={{ color: colors.muted, fontSize: 12, textAlign: 'right' }}>{number}</Text>
-          <Text selectable style={{ color: heText.get(number)?.trim() ? colors.ink : colors.muted, fontSize, lineHeight: fontSize * 1.7, writingDirection: 'rtl', textAlign: 'right' }}>{heText.get(number)?.trim() ? heText.get(number) : he ? 'No text supplied for this segment.' : 'Choose a Hebrew edition.'}</Text></View>}
-        {mode !== 'HEBREW' && <View testID={`english-segment-${number}`} style={{ flex: 1, padding: 14, minWidth: 0 }}><Text style={{ color: colors.muted, fontSize: 12 }}>{number}</Text>
-          <Text selectable style={{ color: enText.get(number)?.trim() ? colors.ink : colors.muted, fontSize, lineHeight: fontSize * 1.7, writingDirection: 'ltr', textAlign: 'left' }}>{enText.get(number)?.trim() ? enText.get(number) : en ? 'No translation supplied for this segment.' : 'Choose an English translation.'}</Text></View>}
+        {mode !== 'ENGLISH' && <View testID={`hebrew-segment-${number}`} style={{ flex: 1, padding: 20, gap:12, minWidth: 0, borderRightWidth: mode === 'BOTH' ? 1 : 0, borderColor: colors.line }}><Text style={{ color: colors.muted, fontSize: 12, textAlign: 'right' }}>{number}</Text>
+          {heText.get(number)?.text.trim()?<FormattedPassage text={heText.get(number)!.text} format={heText.get(number)?.format} rtl fontSize={fontSize}/>:<Paragraph>{he?'No text supplied for this segment.':'Choose a Hebrew edition.'}</Paragraph>}</View>}
+        {mode !== 'HEBREW' && <View testID={`english-segment-${number}`} style={{ flex: 1, padding: 20, gap:12, minWidth: 0 }}><Text style={{ color: colors.muted, fontSize: 12 }}>{number}</Text>
+          {enText.get(number)?.text.trim()?<FormattedPassage text={enText.get(number)!.text} format={enText.get(number)?.format} fontSize={fontSize}/>:<Paragraph>{en?'No translation supplied for this segment.':'Choose an English translation.'}</Paragraph>}</View>}
       </View>)}
       {review && !rows.length && <View style={{ padding: 18 }}><Notice>No text is available for these edition choices. Check the messages above or choose another edition.</Notice></View>}
     </ScrollView>

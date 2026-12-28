@@ -1,14 +1,15 @@
-import { plainText, record } from './catalog.ts';
+import { record } from './catalog.ts';
+import {formatPassage,formattedPlainText,type PassageFormatting} from './formatting.ts';
 import { fetchExactText, resolveSectionReference, type Fetcher } from './sefaria.ts';
 import type { GatewayServices } from '../sources/handler.ts';
-export interface ReviewSegment { number: number; text: string }
+export interface ReviewSegment { number: number; text: string;format?:PassageFormatting }
 export interface ReviewColumn { version_key: string; version_title: string; language: string; segments: ReviewSegment[]; license?: string; version_source?: string; error?: string }
 export interface SectionReview { reference: string; hebrew: ReviewColumn | null; english: ReviewColumn | null; purpose: 'ADMIN_REVIEW_ONLY'; approved_evidence: false }
 export function sectionSegments(raw: unknown): ReviewSegment[] {
   if (!Array.isArray(raw) || raw.some(text => typeof text !== 'string')) throw new Error('Unexpected section structure; select a bottom-level section.');
   // Keep empty entries and original positions: a missing translation must never
   // shift subsequent verses up, or be filled using a different edition.
-  return raw.map((text, i) => ({ number: i + 1, text: plainText(text) }));
+  return raw.map((text, i) => {const format=formatPassage(text);return {number:i+1,text:formattedPlainText(format),...(/<\/?[A-Za-z]/.test(text)?{format}:{})};});
 }
 export async function reviewSection(services: GatewayServices, provider: Fetcher, actor: string, work: Record<string, unknown>, body: Record<string, unknown>): Promise<SectionReview> {
   if (typeof body.reference !== 'string' || !body.reference.trim() || body.reference.length > 300) throw new Error('Select a chapter or section.');
