@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -13,12 +13,13 @@ import { InlineCommentaries } from './InlineCommentaries';
 import { Button, colors, Notice, Paragraph } from './ui';
 import { Choice } from './learning-ui';
 import { messageOf } from '../services/auth/controller';
+import { FormattedPassage } from './FormattedPassage';
 type TabInput=Omit<ReadingTab,'id'|'hitIds'|'scrollY'>;
 const newId=()=> 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const n=Math.floor(Math.random()*16);return(c==='x'?n:(n&3)|8).toString(16);});
 export function LearningReader({actorId,sessionId}:{actorId:string;sessionId:string}){
  const {width}=useWindowDimensions();const wide=width>=700;
  const [workspace,setWorkspace]=useState<ReadingWorkspace>({tabs:[],activeId:null}),[ready,setReady]=useState(false),[works,setWorks]=useState<ReadingWork[]>([]),[history,setHistory]=useState<SavedSource[]>([]),[showHistory,setShowHistory]=useState(false);
- const [composer,setComposer]=useState<'NEW'|'EDIT'|null>(null),[view,setView]=useState<{tabId:string;hits:SourceHit[]}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null),[reload,setReload]=useState(0),[mode,setMode]=useState<'BOTH'|'HEBREW'|'ENGLISH'>('BOTH'),[options,setOptions]=useState(false),[fontSize,setFontSize]=useState(19);
+ const [composer,setComposer]=useState<'NEW'|'EDIT'|null>(null),[view,setView]=useState<{tabId:string;hits:SourceHit[]}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null),[reload,setReload]=useState(0),[mode,setMode]=useState<'BOTH'|'HEBREW'|'ENGLISH'>('BOTH'),[options,setOptions]=useState(false),[fontSize,setFontSize]=useState(21);
  const [evidence,setEvidence]=useState<{reference:string;hits:SourceHit[]}|null>(null);
  const request=useRef(0),scroll=useRef<ScrollView>(null),restored=useRef(false),scrollPosition=useRef(0),restoreTarget=useRef(0),scrollTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const storageKey=`reading-workspace:v1:${actorId}:${sessionId}`;
@@ -49,7 +50,7 @@ export function LearningReader({actorId,sessionId}:{actorId:string;sessionId:str
  function navigate(reference:unknown){if(!current||typeof reference!=='string')return;setView(null);changeTab({...current,reference,hitIds:[],scrollY:0});}
  async function openSaved(saved:SavedSource){if(workspace.tabs.length>=6){setError('Close a tab before opening another source.');return;}const epoch=++request.current;setBusy(true);setError(null);setView(null);try{const hit=await reopenSource(sessionId,saved.id);if(request.current!==epoch)return;const edition={versionTitle:hit.version_title,language:hit.language,languageFamilyName:hit.language==='he'?'hebrew':'english',license:String(hit.provenance_metadata.license??'Unspecified'),versionSource:String(hit.provenance_metadata.version_source??'')};const tab:ReadingTab={id:newId(),workId:hit.library_work_id!,title:hit.title,reference:hit.canonical_ref,hebrew:hit.language==='he'?edition:null,english:hit.language==='he'?null:edition,hitIds:[hit.id],scrollY:0};setWorkspace(w=>({tabs:[...w.tabs,tab],activeId:tab.id}));setShowHistory(false);}catch(e){if(request.current===epoch)setError(messageOf(e));}finally{if(request.current===epoch)setBusy(false);}}
  const he=hits.find(h=>h.language==='he'),en=hits.find(h=>h.language!=='he');
- const hebrew=new Map(he?hitSegments(he).map(s=>[s.reference,s.text]):[]),english=new Map(en?hitSegments(en).map(s=>[s.reference,s.text]):[]);
+ const hebrew=useMemo(()=>new Map(he?hitSegments(he).map(s=>[s.reference,s]):[]),[he]),english=useMemo(()=>new Map(en?hitSegments(en).map(s=>[s.reference,s]):[]),[en]);
  const references=[...new Set([...hebrew.keys(),...english.keys()])];const provenance=hits[0]?.provenance_metadata;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.paper}} edges={['left','right','bottom']}>
  <View style={{padding:wide?18:12,gap:10,borderBottomWidth:1,borderColor:colors.line}}>
@@ -64,13 +65,13 @@ export function LearningReader({actorId,sessionId}:{actorId:string;sessionId:str
  {!current&&!busy&&<View style={{padding:wide?32:16,gap:12}}><Text style={{fontSize:25,fontWeight:'600',color:colors.ink}}>Keep your sources together</Text><Paragraph>Open a chapter, expand its approved commentaries, and keep related sources in tabs. Your place is remembered on this device.</Paragraph><Button title="Choose your first source" onPress={()=>setComposer('NEW')}/></View>}
  {!!hits.length&&<View style={{flexDirection:wide?'row':'column',gap:8,paddingBottom:8,borderBottomWidth:1,borderColor:colors.line}}>{he&&<Text style={{flex:1,fontSize:12,color:colors.muted}}>Hebrew · {he.version_title}</Text>}{en&&<Text style={{flex:1,fontSize:12,color:colors.muted}}>Translation · {en.version_title}</Text>}</View>}
  {references.map(reference=><View key={reference} testID={`reader-row-${reference}`} style={{padding:wide?16:12,borderRadius:12,backgroundColor:colors.white,borderWidth:1,borderColor:colors.line,gap:8}}><Text style={{fontSize:12,color:colors.muted}}>{reference}</Text><View style={{flexDirection:wide?'row':'column',direction:'ltr',gap:wide?22:12}}>
- {mode!=='ENGLISH'&&he&&<Text selectable testID={`learner-hebrew-${reference}`} style={{flex:wide?1:undefined,fontSize,lineHeight:fontSize*1.7,color:colors.ink,writingDirection:'rtl',textAlign:'right'}}>{hebrew.get(reference)?.trim()||'No Hebrew text supplied at this position.'}</Text>}
- {mode!=='HEBREW'&&en&&<Text selectable testID={`learner-english-${reference}`} style={{flex:wide?1:undefined,fontSize,lineHeight:fontSize*1.7,color:colors.ink,writingDirection:'ltr'}}>{english.get(reference)?.trim()||'No translation supplied at this position.'}</Text>}
+ {mode!=='ENGLISH'&&he&&<View testID={`learner-hebrew-${reference}`} style={{flex:wide?1:undefined,minWidth:0}}>{hebrew.get(reference)?.text.trim()?<FormattedPassage text={hebrew.get(reference)!.text} format={hebrew.get(reference)?.format} rtl fontSize={fontSize}/>:<Paragraph>No Hebrew text supplied at this position.</Paragraph>}</View>}
+ {mode!=='HEBREW'&&en&&<View testID={`learner-english-${reference}`} style={{flex:wide?1:undefined,minWidth:0}}>{english.get(reference)?.text.trim()?<FormattedPassage text={english.get(reference)!.text} format={english.get(reference)?.format} fontSize={fontSize}/>:<Paragraph>No translation supplied at this position.</Paragraph>}</View>}
  </View>{mode==='HEBREW'&&!he&&<Paragraph>No Hebrew edition is selected. Open Chapter & editions to choose one.</Paragraph>}{mode==='ENGLISH'&&!en&&<Paragraph>No English edition is selected. Open Chapter & editions to choose one.</Paragraph>}
  <Pressable accessibilityRole="button" accessibilityLabel={`Source details ${reference}`} onPress={()=>{remember();setEvidence({reference,hits});}} style={{minHeight:36,justifyContent:'center'}}><Text style={{fontSize:13,color:colors.accent,fontWeight:'600'}}>Source & evidence</Text></Pressable>
- {current&&<InlineCommentaries workId={current.workId} reference={reference} sessionId={sessionId} onTab={value=>openTab(value)} onEvidence={values=>{remember();setEvidence({reference:values[0].canonical_ref,hits:values});}}/>}</View>)}
+ {current&&<InlineCommentaries fontSize={fontSize} workId={current.workId} reference={reference} sessionId={sessionId} onTab={value=>openTab(value)} onEvidence={values=>{remember();setEvidence({reference:values[0].canonical_ref,hits:values});}}/>}</View>)}
  </ScrollView>}
  {composer&&<SourceComposer key={`${composer}:${current?.id??'new'}`} visible works={works} sessionId={sessionId} initial={composer==='EDIT'?current??null:null} onClose={()=>setComposer(null)} onOpen={value=>{const replace=composer==='EDIT';openTab(value,replace);if(replace)setReload(n=>n+1);}}/>}
- <SourceEvidencePanel hits={evidence?.hits??[]} reference={evidence?.reference??null} sessionId={sessionId} onClose={()=>setEvidence(null)}/>
+ <SourceEvidencePanel fontSize={fontSize} hits={evidence?.hits??[]} reference={evidence?.reference??null} sessionId={sessionId} onClose={()=>setEvidence(null)}/>
  </SafeAreaView>;
 }
