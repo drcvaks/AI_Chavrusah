@@ -1094,6 +1094,48 @@ export type Database = {
           },
         ]
       }
+      source_sheets: {
+        Row: {
+          created_at: string
+          entries: NonNullable<Json>
+          id: string
+          introduction: string
+          owner_id: string
+          revision: number
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          entries?: NonNullable<Json>
+          id?: string
+          introduction?: string
+          owner_id: string
+          revision?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          entries?: NonNullable<Json>
+          id?: string
+          introduction?: string
+          owner_id?: string
+          revision?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "source_sheets_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1320,6 +1362,18 @@ export type Database = {
       }
       source_policy_configuration: {
         Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      source_sheet_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      source_sheet_open: { Args: { p_id: string }; Returns: Json }
+      source_sheet_save: {
+        Args: {
+          p_entries: Json
+          p_id: string
+          p_introduction: string
+          p_revision: number
+          p_title: string
+        }
         Returns: Json
       }
     }

@@ -1,0 +1,22 @@
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { browseSources, type ReadingWork, type SourceKind } from '../domain/source-browser';
+import { colors, Field, Paragraph } from './ui';
+
+export function SourceBrowser({ works, onChoose, selectedId }: { works: ReadingWork[]; onChoose: (work: ReadingWork) => void; selectedId?: string }) {
+ const [path, setPath] = useState<string[]>([]), [query, setQuery] = useState(''), [kind, setKind] = useState<SourceKind>('ALL'), [limit, setLimit] = useState(40);
+ const data = useMemo(() => browseSources(works, path, query, kind), [works, path, query, kind]);
+ return <View style={{ flex: 1, gap: 14, minHeight: 200 }}>
+  <Field label="Find an approved work" value={query} placeholder="Book, tractate or commentary…" onChangeText={value => { setQuery(value); setLimit(40); }} />
+  <View style={{ flexDirection: 'row', borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: colors.white, overflow: 'hidden' }}>{(['ALL', 'PRIMARY', 'COMMENTARY'] as const).map(value => <Pressable key={value} accessibilityRole="checkbox" accessibilityLabel={value === 'ALL' ? 'All' : value === 'PRIMARY' ? 'Primary' : 'Commentaries'} accessibilityState={{ checked: kind === value }} onPress={() => { setKind(value); setLimit(40); }} style={{ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: kind === value ? colors.ink : colors.white }}><Text style={{ fontSize: 12, fontWeight: '600', color: kind === value ? colors.white : colors.ink }}>{value === 'ALL' ? 'All' : value === 'PRIMARY' ? 'Primary' : 'Commentaries'}</Text></Pressable>)}</View>
+  {!query.trim() && <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}><Crumb label="Library" onPress={() => { setPath([]); setLimit(40); }} />{path.map((p, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ color: colors.muted }}> / </Text><Crumb label={p} onPress={() => { setPath(path.slice(0, i + 1)); setLimit(40); }} /></View>)}</View>}
+  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6, paddingBottom: 16 }}>
+   {!works.length && <Paragraph>Your administrator needs to allow works and editions before they appear here.</Paragraph>}
+   {data.categories.map(c => <Pressable key={c.title} accessibilityRole="button" accessibilityLabel={`Browse ${[...path, c.title].join(' / ')}`} onPress={() => { setPath([...path, c.title]); setLimit(40); }} style={({ pressed }) => ({ padding: 14, minHeight: 54, borderRadius: 10, backgroundColor: pressed ? '#E6ECE5' : colors.white, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 })}><View style={{ flex: 1 }}><Text style={{ color: colors.ink, fontWeight: '600', fontSize: 16 }}>{c.title}</Text><Text style={{ fontSize: 11, color: colors.muted }}>{c.count} approved works</Text></View><Text style={{ color: colors.accent, fontSize: 22 }}>›</Text></Pressable>)}
+   {data.works.slice(0, limit).map(work => <Pressable key={work.id} accessibilityRole="button" accessibilityLabel={`${work.title} · ${work.he_title}`} onPress={() => onChoose(work)} style={({ pressed }) => ({ padding: 14, minHeight: 58, gap: 5, borderWidth: 1, borderRadius: 10, borderColor: selectedId === work.id ? colors.ink : colors.line, backgroundColor: selectedId === work.id || pressed ? '#E8EEE7' : colors.white })}><Text style={{ color: colors.ink, fontSize: 15, fontWeight: '600' }}>{work.title}</Text>{!!work.he_title && <Text style={{ color: colors.muted, fontSize: 14, textAlign: 'right', writingDirection: 'rtl' }}>{work.he_title}</Text>}{!!work.base_titles?.length && <Text style={{ color: colors.muted, fontSize: 11 }}>{work.base_titles.join(' · ')}</Text>}</Pressable>)}
+   {data.works.length > limit && <Crumb label={`Show more (${data.works.length - limit} remaining)`} onPress={() => setLimit(n => n + 40)} />}
+   {!!works.length && !data.categories.length && !data.works.length && <Paragraph>No approved works match. Try another search or category.</Paragraph>}
+  </ScrollView>
+ </View>;
+}
+function Crumb({ label, onPress }: { label: string; onPress: () => void }) { return <Pressable accessibilityRole="button" onPress={onPress} style={{ paddingVertical: 8, minHeight: 40, justifyContent: 'center' }}><Text style={{ fontSize: 13, color: colors.ink, fontWeight: '600' }}>{label}</Text></Pressable>; }

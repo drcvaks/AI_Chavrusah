@@ -1,0 +1,65 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
+select plan(26);
+insert into auth.users(id,email,raw_user_meta_data) values
+ ('b0000000-0000-0000-0000-000000000001','sheet-admin@example.invalid','{"display_name":"Sheet fixture admin"}'),
+ ('b0000000-0000-0000-0000-000000000002','sheet-user@example.invalid','{"display_name":"Sheet fixture learner"}'),
+ ('b0000000-0000-0000-0000-000000000003','sheet-other@example.invalid','{"display_name":"Other sheet fixture learner"}');
+update profiles set role='GLOBAL_ADMIN' where id='b0000000-0000-0000-0000-000000000001';
+insert into learning_sessions(id,user_id,title) values
+ ('b1000000-0000-0000-0000-000000000001','b0000000-0000-0000-0000-000000000002','SYNTHETIC sheet session'),
+ ('b1000000-0000-0000-0000-000000000002','b0000000-0000-0000-0000-000000000003','SYNTHETIC other session');
+insert into library_works(id,title,paths,policy_category_keys,metadata) values('b2000000-0000-0000-0000-000000000001','SYNTHETIC SHEET WORK','[["SYNTHETIC SHEET"]]',array['sefaria/synthetic-sheet'],'{"order":1}');
+select library_register_editions('b0000000-0000-0000-0000-000000000001','b2000000-0000-0000-0000-000000000001','[{"version_key":"sheet:he","versionTitle":"Synthetic Hebrew","language":"he","languageFamilyName":"hebrew"},{"version_key":"sheet:en","versionTitle":"Synthetic English","language":"en","languageFamilyName":"english"}]');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b0000000-0000-0000-0000-000000000001',true);
+select library_save_editions('b2000000-0000-0000-0000-000000000001',(library_overview()->>'revision')::bigint,'[{"version_key":"sheet:he","allowed":true,"preferred":true},{"version_key":"sheet:en","allowed":true,"preferred":true}]');
+reset role;
+create temporary table sheet_state(he uuid,en uuid,other_hit uuid,legacy uuid,sheet uuid,entries jsonb);
+grant select,update on sheet_state to authenticated;
+insert into sheet_state default values;
+update sheet_state set he=(library_publish('b0000000-0000-0000-0000-000000000002','b1000000-0000-0000-0000-000000000001','b2000000-0000-0000-0000-000000000001','{"title":"SYNTHETIC SHEET WORK","canonical_ref":"SYNTHETIC SHEET WORK 1","source_key":"sheet:hit:he","version_key":"sheet:he","version_title":"Synthetic Hebrew","language":"he","text":"SYNTHETIC HEBREW ONLY","provenance":{"segment_refs":["SYNTHETIC SHEET WORK 1:1","SYNTHETIC SHEET WORK 1:2"],"raw_text":["Synthetic verse one","Synthetic verse two"]}}')->>'id')::uuid;
+update sheet_state set en=(library_publish('b0000000-0000-0000-0000-000000000002','b1000000-0000-0000-0000-000000000001','b2000000-0000-0000-0000-000000000001','{"title":"SYNTHETIC SHEET WORK","canonical_ref":"SYNTHETIC SHEET WORK 1","source_key":"sheet:hit:en","version_key":"sheet:en","version_title":"Synthetic English","language":"en","text":"SYNTHETIC ENGLISH ONLY","provenance":{"segment_refs":["SYNTHETIC SHEET WORK 1:1","SYNTHETIC SHEET WORK 1:2"],"raw_text":["Synthetic translation one","Synthetic translation two"]}}')->>'id')::uuid;
+update sheet_state set other_hit=(library_publish('b0000000-0000-0000-0000-000000000003','b1000000-0000-0000-0000-000000000002','b2000000-0000-0000-0000-000000000001','{"title":"SYNTHETIC SHEET WORK","canonical_ref":"SYNTHETIC SHEET WORK 1","source_key":"sheet:hit:other","version_key":"sheet:he","version_title":"Synthetic Hebrew","language":"he","text":"OTHER OWNER SYNTHETIC ONLY","provenance":{}}')->>'id')::uuid;
+update sheet_state set legacy=(library_publish('b0000000-0000-0000-0000-000000000002','b1000000-0000-0000-0000-000000000001','b2000000-0000-0000-0000-000000000001','{"title":"SYNTHETIC SHEET WORK","canonical_ref":"SYNTHETIC SHEET WORK 2","source_key":"sheet:hit:legacy","version_key":"sheet:he","version_title":"Synthetic Hebrew","language":"he","text":"SYNTHETIC WHOLE REFERENCE ONLY","provenance":{}}')->>'id')::uuid;
+update sheet_state set entries=jsonb_build_array(jsonb_build_object('id','b3000000-0000-0000-0000-000000000001','reference','SYNTHETIC SHEET WORK 1:2','hit_ids',jsonb_build_array(he,en),'note','Learner discussion prompt','retrieved_text','INJECTED TEXT MUST NOT BE SAVED'));
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b0000000-0000-0000-0000-000000000002',true);
+update sheet_state set sheet=(source_sheet_save(null,null,'  Synthetic source sheet  ','Our learning goal',entries)->>'id')::uuid;
+select is((select source_sheet_open(sheet)->>'title' from sheet_state),'Synthetic source sheet','Owner can save and open a sheet');
+select is((select source_sheet_open(sheet)->'entries'->0->>'reference' from sheet_state),'SYNTHETIC SHEET WORK 1:2','Exact selected canonical segment is preserved');
+select is((select jsonb_array_length(source_sheet_open(sheet)->'entries'->0->'hits') from sheet_state),2,'Both independently approved languages reopen');
+select is((select source_sheet_open(sheet)->'entries'->0->>'note' from sheet_state),'Learner discussion prompt','Learner note remains distinct');
+select is(jsonb_array_length(source_sheet_list()),1,'Owner lists their sheet across sessions');
+select throws_like($q$select * from public.source_sheets$q$,'%permission denied%','Direct sheet table reads cannot bypass authorization');
+select throws_like($q$update public.source_sheets set entries='[]'$q$,'%permission denied%','Direct sheet mutations are denied');
+select throws_ok($q$select source_sheet_save((select sheet from sheet_state),0,'Stale','', '[]')$q$,'PT409','Sheet changed elsewhere; reload before saving','Stale revision is rejected');
+select throws_ok($q$select source_sheet_save(null,null,'Forged','',(select jsonb_set(entries,'{0,reference}','"SYNTHETIC SHEET WORK 9:99"') from sheet_state))$q$,'22023','Reference is not in the retrieved source','Forged segment cannot be saved');
+select throws_ok($q$select source_sheet_save(null,null,'Foreign','',(select jsonb_set(entries,'{0,hit_ids}',jsonb_build_array(other_hit)) from sheet_state))$q$,'42501','Source unavailable','Another learner source record cannot be used');
+select throws_ok($q$select source_sheet_save(null,null,'Legacy forged','',(select jsonb_set(entries,'{0,hit_ids}',jsonb_build_array(legacy)) from sheet_state))$q$,'22023','Reference is not in the retrieved source','Missing legacy segment metadata grants no inferred address');
+select throws_ok($q$select source_sheet_save(null,null,'Duplicates','',(select entries||entries from sheet_state))$q$,'22023','Duplicate sheet entry','Duplicate entry IDs are rejected');
+select throws_ok($q$select source_sheet_save(null,null,'Duplicate hits','',(select jsonb_set(entries,'{0,hit_ids}',jsonb_build_array(he,he)) from sheet_state))$q$,'22023','Duplicate source record','Duplicate source records are rejected');
+select throws_ok($q$select source_sheet_save(null,null,'Invalid note','',(select jsonb_set(entries,'{0,note}','null') from sheet_state))$q$,'22023','Invalid sheet entry','Malformed note payload rejected');
+select set_config('request.jwt.claim.sub','b0000000-0000-0000-0000-000000000003',true);
+select is(jsonb_array_length(source_sheet_list()),0,'Other learner sees no private sheets');
+select throws_ok($q$select source_sheet_open((select sheet from sheet_state))$q$,'42501','Sheet unavailable','Other learner cannot open sheet by known ID');
+select throws_ok($q$select source_sheet_save((select sheet from sheet_state),1,'Hijack','','[]')$q$,'42501','Sheet unavailable','Other learner cannot edit sheet');
+reset role;
+select ok((select entries::text not like '%INJECTED%' and entries::text not like '%SYNTHETIC HEBREW ONLY%' from source_sheets where id=(select sheet from sheet_state)),'Stored sheet contains metadata and learner notes, not copied text');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b0000000-0000-0000-0000-000000000001',true);
+select library_save_editions('b2000000-0000-0000-0000-000000000001',(library_overview()->>'revision')::bigint,'[{"version_key":"sheet:he","allowed":false,"preferred":false}]');
+select set_config('request.jwt.claim.sub','b0000000-0000-0000-0000-000000000002',true);
+select is((select source_sheet_open(sheet)->'entries'->0->>'blocked' from sheet_state),'true','Revocation blocks saved sheet entry on re-open');
+select is((select jsonb_array_length(source_sheet_open(sheet)->'entries'->0->'hits') from sheet_state),0,'Revoked bilingual entry returns no text in either language');
+select ok((select source_sheet_open(sheet)::text not like '%Synthetic verse two%' from sheet_state),'Revoked response contains no cached raw text');
+select lives_ok($q$select source_sheet_save((select sheet from sheet_state),1,'Renamed without reauthorizing','',(select entries from sheet_state))$q$,'Revoked pointers can remain while editing learner notes without exposing text');
+select throws_ok($q$select source_sheet_save(null,null,'Copy revoked','',(select entries from sheet_state))$q$,'PT403','Saved source outside current approved library','New sheet cannot reauthorize a revoked source');
+set local role anon;
+select throws_like($q$select source_sheet_list()$q$,'%permission denied%','Anonymous sheet listing denied');
+select throws_like($q$select source_sheet_open((select sheet from sheet_state))$q$,'%permission denied%','Anonymous sheet open denied');
+select throws_like($q$select source_sheet_save(null,null,'Anonymous','','[]')$q$,'%permission denied%','Anonymous sheet writes denied');
+reset role;
+select * from finish();
+rollback;

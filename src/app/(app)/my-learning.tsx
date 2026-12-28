@@ -30,6 +30,7 @@ export default function MyLearning() {
   return <Screen><Eyebrow>MY LEARNING</Eyebrow><Heading>Return to your ideas.</Heading>
     <Button title="Create learning session" onPress={() => router.push('/sessions/new')} />
     <Button title="Write a standalone note" secondary onPress={() => router.push('/notes/new')} />
+    <Button title="Source sheets" secondary onPress={() => router.push('/source-sheets')} />
     {loading ? <Paragraph>Loading your library…</Paragraph> : <>
       <Card><SectionTitle>Find a note</SectionTitle><Field label="Search title or thesis" value={search} onChangeText={setSearch} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{facetTypes.map((type) => <Choice key={type} label={facetLabels[type]} selected={filterType === type} onPress={() => setFilterType(type)} />)}</View>

@@ -18,8 +18,8 @@ export function Card({ children, style }: PropsWithChildren<{ style?: ViewStyle 
 export function Notice({ children, error = false }: PropsWithChildren<{ error?: boolean }>) {
   return <Text accessibilityRole="alert" style={[styles.notice, error && { color: colors.error }]}>{children}</Text>;
 }
-export function Button({ title, onPress, disabled = false, secondary = false }: { title: string; onPress: () => void; disabled?: boolean; secondary?: boolean }) {
-  return <Pressable accessibilityRole="button" aria-disabled={disabled} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+export function Button({ title, accessibilityLabel, onPress, disabled = false, secondary = false }: { title: string; accessibilityLabel?: string; onPress: () => void; disabled?: boolean; secondary?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} aria-disabled={disabled} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
     style={({ pressed }) => [styles.button, secondary && styles.secondary, (disabled || pressed) && { opacity: 0.65 }]}>
     <Text style={[styles.buttonLabel, secondary && { color: colors.ink }]}>{title}</Text>
   </Pressable>;
