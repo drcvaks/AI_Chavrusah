@@ -3,9 +3,9 @@ import {Modal,Platform,Pressable,ScrollView,Text,View,type TextStyle} from 'reac
 import type {PassageFormatting,PassageRun} from '../../supabase/functions/_shared/library/formatting';
 import {Button,colors} from './ui';
 
-export function FormattedPassage({text,format,rtl=false,fontSize}:{text:string;format?:PassageFormatting;rtl?:boolean;fontSize:number}){
+export function FormattedPassage({text,format,rtl=false,fontSize,expandNotes=false}:{text:string;format?:PassageFormatting;rtl?:boolean;fontSize:number;expandNotes?:boolean}){
  const content=useMemo(()=>format??{paragraphs:text.split(/\n\s*\n/).filter(Boolean).map(value=>[{text:value}]),notes:[]},[format,text]);
- const [openNote,setOpenNote]=useState<string|null>(null),[allNotes,setAllNotes]=useState(false);
+ const [openNote,setOpenNote]=useState<string|null>(null),[allNotes,setAllNotes]=useState(expandNotes);
  const noteMap=new Map(content.notes.map(note=>[note.id,note]));
  const size=fontSize+(rtl?2:0);
  const readingStyle:TextStyle={color:colors.ink,fontFamily:Platform.OS==='web'?(rtl?'"Times New Roman", serif':'Georgia, "Times New Roman", serif'):'serif',fontSize:size,lineHeight:size*(rtl?1.9:1.7),writingDirection:rtl?'rtl':'ltr',textAlign:rtl?'right':'left'};

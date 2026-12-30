@@ -49,7 +49,7 @@ function passageHtml(text: string, format?: PassageFormatting) {
  if (!format) return text.split(/\n\s*\n/).map(p => `<p>${escapeSheetHtml(p)}</p>`).join('');
  return format.paragraphs.map(p => `<p>${runsHtml(p)}</p>`).join('') + (format.notes.length ? `<aside>${format.notes.map(n => `<div><b>[${escapeSheetHtml(n.label)}]</b>${n.paragraphs.map(p => `<p>${runsHtml(p)}</p>`).join('')}</div>`).join('')}</aside>` : '');
 }
-export function sourceSheetHtml(sheet: SourceSheet, language: 'BOTH' | 'HEBREW' | 'ENGLISH' = 'BOTH') {
+export function sourceSheetHtml(sheet: SourceSheet, language: 'BOTH' | 'HEBREW' | 'ENGLISH' = 'BOTH', options: { showEditions?: boolean } = {}) {
  if (sheet.entries.some(e => e.blocked)) throw new Error('Some sources are no longer approved. Remove the unavailable entries before printing.');
  const passages = indexSheetPassages(sheet.entries.flatMap(e => e.hits));
  const entries = sheet.entries.map((entry, index) => {
@@ -58,7 +58,7 @@ export function sourceSheetHtml(sheet: SourceSheet, language: 'BOTH' | 'HEBREW' 
    const segment = indexedPassage(passages, hit, entry.reference);
    if (!segment) throw new Error('The selected passage is unavailable. Reopen the sheet before printing.');
    const license = String(hit.provenance_metadata.license ?? 'Unspecified');
-   return `<td dir="${hit.language === 'he' ? 'rtl' : 'ltr'}" class="${hit.language === 'he' ? 'hebrew' : 'english'}">${passageHtml(segment.text, segment.format)}<footer>${escapeSheetHtml(hit.version_title)} · ${escapeSheetHtml(license)} · Sefaria</footer></td>`;
+   return `<td dir="${hit.language === 'he' ? 'rtl' : 'ltr'}" class="${hit.language === 'he' ? 'hebrew' : 'english'}">${passageHtml(segment.text, segment.format)}<footer>${options.showEditions === false ? '' : escapeSheetHtml(hit.version_title) + ' · '}${escapeSheetHtml(license)} · Sefaria</footer></td>`;
   });
   return `<section><h2>${index + 1}. ${escapeSheetHtml(entry.reference)}</h2>${columns.length ? `<table><tbody><tr>${columns.join('')}</tr></tbody></table>` : '<p>No selected language in this source.</p>'}${entry.note ? `<div class="note"><b>Learning note</b><p>${escapeSheetHtml(entry.note)}</p></div>` : ''}</section>`;
  }).join('');
