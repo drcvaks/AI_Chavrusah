@@ -8,7 +8,9 @@ The app supports private learning sessions, versioned notes, facets and unverifi
 
 The development Supabase project is linked, catalog migrations are applied, and the source-gateway and source-library Edge Functions are deployed. Client configuration is saved in an ignored local `.env`, with `.env.example` as the tracked template. The latest [source workspace report](Planning/TorahApp-Improvements-Report.md) covers TorahLM edition shortlists, learner tabs, inline commentaries and evidence panels. The [admin section reader report](Planning/Admin-Section-Reader-Report.md) and [library browser report](Planning/Library-Browser-and-Editions-Report.md) record earlier increments. The [research plan](Planning/Sefaria-Catalog-Plan.md) documents API/MCP investigation and the verification proposal.
 
-The latest [reading navigation report](Planning/Reading-Navigation-and-Preview-Report.md) covers the persistent tab bar, chapter/verse accordion, continuous scrolling, ten tabs and clean sheet preview/printing.
+The [library and sheet usability report](Planning/Library-and-Sheet-Usability-Report.md) covers the stable responsive library, compact chapter/verse grids, explicit collection destinations, preview return, and edition-name checkbox.
+
+The earlier [reading navigation report](Planning/Reading-Navigation-and-Preview-Report.md) covers the persistent tab bar, chapter/verse accordion, continuous scrolling, ten tabs and clean sheet preview/printing.
 
 The redesigned learning workspace adds an approved-library browser, direct commentary tabs, passage selection, and private source sheets available from My Learning. Sheets collect exact passages with their approved Hebrew/translation editions, editable learner notes and ordering, and a printable bilingual layout. Source text is reauthorized whenever a sheet opens or prints; saved sheets store pointers rather than copied quotations. See the [workspace and source-sheet report](Planning/Workspace-and-Source-Sheets-Report.md) for behavior, security boundaries and testing.
 

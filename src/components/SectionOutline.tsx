@@ -4,29 +4,27 @@ import type { ContentSection } from '../domain/library';
 import { filterSections, referenceWithin } from '../domain/reading-navigation';
 import { Button, colors, Field, Paragraph } from './ui';
 
-export function SectionOutline({ contents, selected, onSelect, verseLabels = false }: {
- contents: ContentSection[]; selected: string; onSelect: (reference: string) => void; verseLabels?: boolean;
+const PAGE_SIZE = 24;
+// One catalog level at a time; references always come from authorized metadata.
+export function SectionOutline({ contents, selected, onSelect, verseLabels = false, passages = [] }: {
+ contents: ContentSection[]; selected: string; onSelect: (reference: string) => void; verseLabels?: boolean; passages?: string[];
 }) {
- const [query, setQuery] = useState(''), [limit, setLimit] = useState(30);
- const filtered = useMemo(() => filterSections(contents, query), [contents, query]);
- return <View testID="section-outline" style={{ gap: 12 }}>
-  <Field label="Find a chapter or section" value={query} placeholder="Chapter, daf or exact reference…" onChangeText={value => { setQuery(value); setLimit(30); }} />
-  <Paragraph>{contents.length} chapter / section groups</Paragraph>
-  {filtered.slice(0, limit).map(node => <OutlineNode key={node.reference} node={node} depth={0} selected={selected} onSelect={onSelect} searching={!!query.trim()} verseLabels={verseLabels} />)}
-  {filtered.length > limit && <Button title="Show more chapters" secondary onPress={() => setLimit(n => n + 30)} />}
-  {!filtered.length && <Paragraph>No chapters or sections match this search.</Paragraph>}
- </View>;
-}
-function OutlineNode({ node, depth, selected, onSelect, searching, verseLabels }: {
- node: ContentSection; depth: number; selected: string; onSelect: (reference: string) => void; searching: boolean; verseLabels: boolean;
-}) {
- const [expanded, setExpanded] = useState(() => referenceWithin(selected, node.reference)), [limit, setLimit] = useState(35);
- const open = searching || expanded, branch = !!node.children.length;
- const label = node.label.replace('Chapter / section ', verseLabels ? 'Chapter ' : 'Chapter / section ').replace(/^Section /, verseLabels && depth === 1 ? 'Verse ' : 'Section ');
- return <View style={{ borderWidth: 1, borderColor: referenceWithin(selected, node.reference) ? '#9FAE9F' : colors.line, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.white }}>
-  <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 46 }}>
-   {branch ? <Pressable accessibilityRole="button" accessibilityLabel={`${open ? 'Collapse' : 'Expand'} ${node.reference}`} aria-expanded={open} accessibilityState={{ expanded: open }} onPress={() => setExpanded(value => !value)} style={{ flex: 1, padding: 13 }}><Text style={{ color: colors.ink, fontSize: 14, fontWeight: '600' }}>{open ? '▾' : '▸'} {label} <Text style={{ color: colors.muted, fontWeight: '400', fontSize: 12 }}>· {node.children.length}</Text></Text></Pressable> : <Pressable accessibilityRole="checkbox" accessibilityLabel={node.reference} aria-checked={selected === node.reference} accessibilityState={{ checked: selected === node.reference }} onPress={() => onSelect(node.reference)} style={{ flex: 1, padding: 13, backgroundColor: selected === node.reference ? '#E8EEE7' : colors.white }}><Text style={{ fontSize: 14, color: colors.ink, fontWeight: selected === node.reference ? '700' : '400' }}>{selected === node.reference ? '✓ ' : ''}{depth ? label : node.reference}</Text></Pressable>}
-  </View>
-  {branch && open && <View style={{ padding: 10, paddingTop: 0, gap: 7 }}>{node.children.slice(0, limit).map(child => <OutlineNode key={child.reference} node={child} depth={depth + 1} selected={selected} onSelect={onSelect} searching={searching} verseLabels={verseLabels} />)}{node.children.length > limit && <Button title={`More sections in ${node.reference}`} secondary onPress={() => setLimit(n => n + 35)} />}</View>}
+ const [query,setQuery]=useState(''),[trail,setTrail]=useState<string[]>([]),[page,setPage]=useState(0),[showPassages,setShowPassages]=useState(false);
+ const level=useMemo(()=>{let nodes=contents;for(const ref of trail){const node=nodes.find(n=>n.reference===ref);if(!node)break;nodes=node.children;}return nodes;},[contents,trail]);
+ const nodes=showPassages?passages.filter(reference=>reference.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(reference=>({reference,label:reference,children:[] as ContentSection[]})):filterSections(level,query);
+ const pages=Math.max(1,Math.ceil(nodes.length/PAGE_SIZE)),current=Math.min(page,pages-1);
+ function reset(){setPage(0);setQuery('');}
+ return <View testID="section-outline" style={{gap:12,padding:14,borderWidth:1,borderColor:colors.line,borderRadius:12,backgroundColor:colors.white}}>
+  <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}><Button title={verseLabels?'Chapters':'Sections'} secondary onPress={()=>{setTrail([]);setShowPassages(false);reset();}}/>{!!passages.length&&<Button title={verseLabels?'Verses in this section':'Passages in this section'} secondary onPress={()=>{setShowPassages(true);reset();}}/>}</View>
+  {!!trail.length&&!showPassages&&<Button title={`Back · ${trail[trail.length-1]}`} secondary onPress={()=>{setTrail(t=>t.slice(0,-1));reset();}}/>}
+  <Field label="Find a chapter or section" value={query} placeholder="Chapter, daf or reference" onChangeText={v=>{setQuery(v);setPage(0);}}/>
+  <Text style={{color:colors.muted,fontSize:12}}>{showPassages?'Current section':trail.at(-1)??(verseLabels?'Choose a chapter':'Choose a section')} · {nodes.length} choices</Text>
+  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{nodes.slice(current*PAGE_SIZE,(current+1)*PAGE_SIZE).map(node=>{
+   const short=node.reference.match(/ (\d+[ab]?(?::\d+)*)$/)?.[1]??node.label.replace(/^(Chapter \/ section|Chapter|Section) /,'');
+   const checked=referenceWithin(selected,node.reference);
+   return <Pressable key={node.reference} accessibilityRole="button" accessibilityLabel={node.children.length?`Expand ${node.reference}`:node.reference} accessibilityState={{selected:checked}} onPress={()=>{if(node.children.length){setTrail(t=>[...t,node.reference]);reset();}else onSelect(node.reference);}} style={{minWidth:52,minHeight:46,padding:12,borderWidth:1,borderColor:checked?colors.ink:colors.line,borderRadius:8,backgroundColor:checked?'#E8EEE7':colors.paper,alignItems:'center',justifyContent:'center'}}><Text style={{color:colors.ink,fontWeight:checked?'700':'400'}}>{short}{node.children.length?' ›':''}</Text></Pressable>;
+  })}</View>
+  {pages>1&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><Button title="‹" accessibilityLabel="Previous choices" secondary disabled={!current} onPress={()=>setPage(current-1)}/><Text style={{color:colors.muted}}>{current+1} / {pages}</Text><Button title="›" accessibilityLabel="Next choices" secondary disabled={current===pages-1} onPress={()=>setPage(current+1)}/></View>}
+  {!nodes.length&&<Paragraph>No sections match this search.</Paragraph>}
  </View>;
 }

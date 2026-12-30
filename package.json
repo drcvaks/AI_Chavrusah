@@ -17,6 +17,7 @@
     "test:sources:hosted": "node --env-file=.env scripts/test-hosted-sources.mjs",
     "test:library:hosted": "node --env-file=.env scripts/test-hosted-library.mjs",
     "test:reader:hosted": "node --env-file=.env scripts/test-hosted-reader.mjs",
+    "test:usability:hosted": "node --env-file=.env scripts/test-hosted-usability.mjs",
     "test:navigation:hosted": "node --env-file=.env scripts/test-hosted-navigation.mjs",
     "test:workspace:hosted": "node --env-file=.env scripts/test-hosted-workspace.mjs",
     "admin:promote": "node scripts/promote-admin.mjs",

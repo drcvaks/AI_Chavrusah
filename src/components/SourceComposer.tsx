@@ -7,7 +7,6 @@ import type { ReadingTab } from '../domain/reader';
 import { Button, Card, colors, Field, Notice, Paragraph } from './ui';
 import { Choice, SectionTitle } from './learning-ui';
 import { messageOf } from '../services/auth/controller';
-import { SourceBrowser } from './SourceBrowser';
 import { SectionOutline } from './SectionOutline';
 import type { ReadingWork } from '../domain/source-browser';
 export interface SourceOpenOptions { newTab?: boolean; background?: boolean }
@@ -31,10 +30,8 @@ export function SourceComposer({visible,works,sessionId,initial,startWork,onClos
  const value=work?{workId:work.id,title:work.title,reference:reference.trim(),hebrew,english}:null;
  return <View testID="source-chooser" style={{flex:1}}><SafeAreaView edges={['bottom']} style={{flex:1,minHeight:0,overflow:'hidden',backgroundColor:colors.paper}}>
  <View style={{padding:wide?24:16,borderBottomWidth:1,borderColor:colors.line,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12}}><View style={{flex:1}}><SectionTitle>{initial?'Chapter & editions':'Open your next source'}</SectionTitle><Text style={{fontSize:12,color:colors.muted,marginTop:5}}>Your administrator’s approved library</Text></View><Button title="Close" accessibilityLabel="Close source chooser" secondary onPress={onClose}/></View>
- <View style={{flex:1,flexDirection:wide?'row':'column',maxWidth:1300,width:'100%',alignSelf:'center'}}>
- {(wide||!work)&&<View style={{width:wide?340:'100%',flex:wide?undefined:1,padding:18,borderRightWidth:wide?1:0,borderColor:colors.line}}><SourceBrowser works={works} selectedId={work?.id} onChoose={w=>{void choose(w);}}/></View>}
- {(wide||work)&&<ScrollView keyboardShouldPersistTaps="handled" style={{flex:1}} contentContainerStyle={{padding:wide?28:16,gap:16}}>
- {!wide&&work&&<Button title="Back to approved library" secondary onPress={()=>{request.current++;setWork(null);setBusy(false);setError(null);}}/>}
+ <View style={{flex:1,flexDirection:wide?'row':'column',width:'100%'}}>
+ <ScrollView keyboardShouldPersistTaps="handled" style={{flex:1}} contentContainerStyle={{padding:wide?28:16,gap:16}}>
  {busy&&<Paragraph>Loading chapters and allowed editions…</Paragraph>}{error&&<Notice error>{error}</Notice>}
  {!work&&<View style={{paddingVertical:48,gap:16}}><SectionTitle>A source, its commentaries, your learning</SectionTitle><Paragraph>Browse Torah, Mishnah, Talmud and other approved works. Open a section, follow linked commentaries and collect passages into a source sheet.</Paragraph></View>}
  {work&&!busy&&<><Card><SectionTitle>{work.title}</SectionTitle>{!!work.he_title&&<Text style={{fontSize:24,color:colors.ink,textAlign:'right'}}>{work.he_title}</Text>}<Field label="Chapter, section or exact reference" value={reference} onChangeText={setReference} maxLength={300}/>
@@ -44,6 +41,6 @@ export function SourceComposer({visible,works,sessionId,initial,startWork,onClos
  <Paragraph>Hebrew: {hebrew?.versionTitle??'Not selected'}{'\n'}Translation: {english?.versionTitle??'Not selected'}</Paragraph><Button title={showEditions?'Hide edition choices':'Change editions'} secondary onPress={()=>setShowEditions(x=>!x)}/>
  {showEditions&&(['hebrew','english'] as const).map(family=><View key={family} style={{gap:8}}><SectionTitle>{family==='hebrew'?'Hebrew / Aramaic':'Translation'}</SectionTitle><Choice label={`No ${family} edition`} selected={family==='hebrew'?!hebrew:!english} onPress={()=>family==='hebrew'?setHebrew(null):setEnglish(null)}/>{choices.filter(e=>family==='hebrew'?e.languageFamilyName==='hebrew':e.languageFamilyName!=='hebrew').map(e=><Choice key={e.version_key??e.versionTitle} label={`${e.versionTitle} · ${e.languageFamilyName}${e.preferred?' · Default':''}`} selected={(family==='hebrew'?hebrew:english)?.versionTitle===e.versionTitle} onPress={()=>family==='hebrew'?setHebrew(e):setEnglish(e)}/>)}</View>)}
  </Card>{!!related.length&&<Card><SectionTitle>Commentaries on this work</SectionTitle><Paragraph>Each opens with its own approved editions. Follow commentaries on a commentary in the same way.</Paragraph>{related.map(w=><Button key={w.id} title={`Browse ${w.title}`} secondary onPress={()=>{void choose(w);}}/>)}</Card>}</>}
- </ScrollView>}
+ </ScrollView>
  </View></SafeAreaView></View>;
 }
