@@ -4,10 +4,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AppState, Pressable, ScrollView, Text, View, type NativeScrollEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
-import { availableWorks, editions as fetchEditions, readingContents, retrieveLibrary } from '../services/library';
+import { availableWorks, editions as fetchEditions, readingContents, readingNavigation, retrieveLibrary } from '../services/library';
 import { getSourceHistory, reopenSource } from '../services/sources';
 import type { SavedSource, SourceHit } from '../domain/sources';
-import { readableSections, type ContentSection } from '../domain/library';
+import { readableSections, type ContentSection, type ReadingNavigation } from '../domain/library';
 import { hitSegments, parseWorkspace, serializeWorkspace, type ReadingTab, type ReadingWorkspace } from '../domain/reader';
 import { adjacentSection, containingSection, MAX_READING_PAGES, MAX_READING_TABS } from '../domain/reading-navigation';
 import { SourceComposer, type ReadingWork } from './SourceComposer';
@@ -18,7 +18,11 @@ import { messageOf } from '../services/auth/controller';
 import { FormattedPassage } from './FormattedPassage';
 import { SourceBrowser } from './SourceBrowser';
 import { SourceSheetPanel } from './SourceSheetPanel';
-import { SectionOutline } from './SectionOutline';
+import { StructuredSectionPicker } from './StructuredSectionPicker';
+import { supportsReadingNavigation } from '../domain/structured-navigation';
+import { BilingualLayout } from './BilingualLayout';
+import { CheckOption } from './learning-ui';
+import {defaultReadingAppearance,parseReadingAppearance,hasVowels,hasCantillation,type ReadingAppearance} from '../domain/reading-appearance';
 import { newReadingId, passageEntries, type SheetEntry } from '../domain/source-sheets';
 
 type TabInput = Omit<ReadingTab, 'id' | 'hitIds' | 'scrollY'>;
@@ -45,13 +49,19 @@ export function LearningReader({ actorId, sessionId }: { actorId: string; sessio
  const [view, setView] = useState<{ tabId: string; pages: Page[] } | null>(null), [contents, setContents] = useState<ContentSection[]>([]);
  const [positionReady, setPositionReady] = useState(false);
  const [busy, setBusy] = useState(false), [paging, setPaging] = useState<'NEXT' | 'PREVIOUS' | null>(null), [error, setError] = useState<string | null>(null), [notice, setNotice] = useState(''), [reload, setReload] = useState(0);
- const [mode, setMode] = useState<'BOTH' | 'HEBREW' | 'ENGLISH'>('BOTH'), [options, setOptions] = useState(false), [fontSize, setFontSize] = useState(21), [navigator, setNavigator] = useState(false), [position, setPosition] = useState('');
+ const [mode, setMode] = useState<'BOTH' | 'HEBREW' | 'ENGLISH'>('BOTH'), [options, setOptions] = useState(false), [navigator, setNavigator] = useState(false), [position, setPosition] = useState('');
+ const [appearance,setAppearance]=useState<ReadingAppearance>(defaultReadingAppearance),[appearanceReady,setAppearanceReady]=useState(false);
+ const fontSize=appearance.fontSize;
+ const [navigationData,setNavigationData]=useState<ReadingNavigation|undefined>(),[navigationLoading,setNavigationLoading]=useState(false),[navigationError,setNavigationError]=useState<string|null>(null);
+ useEffect(()=>{let active=true;void AsyncStorage.getItem('reader-appearance:v1:'+actorId).then(raw=>{if(active){setAppearance(parseReadingAppearance(raw));setAppearanceReady(true);}}).catch(()=>{if(active)setAppearanceReady(true);});return()=>{active=false;};},[actorId]);
+ useEffect(()=>{if(appearanceReady)void AsyncStorage.setItem('reader-appearance:v1:'+actorId,JSON.stringify(appearance)).catch(()=>{});},[appearance,appearanceReady,actorId]);
  const [evidence, setEvidence] = useState<{ reference: string; hits: SourceHit[] } | null>(null);
  const quickRequest=useRef(0), workspaceRef=useRef(workspace);
  useEffect(()=>{workspaceRef.current=workspace;},[workspace]);
  const request = useRef(0), pageLock = useRef(false), scroll = useRef<ScrollView>(null), tabStrip = useRef<ScrollView>(null), restored = useRef(false), scrollPosition = useRef(0), restoreTarget = useRef(0), focusTarget = useRef<string | null>(null);
  const rowOffsets = useRef(new Map<string, number>()), tabOffsets = useRef(new Map<string, number>()), anchor = useRef<{ reference: string; delta: number } | null>(null);
  const rowNodes = useRef(new Map<string, View>());
+ const geometryRef=useRef<string|null>(null);
  const wasPreview = useRef(false);
  const contentHeight = useRef(0), viewportHeight = useRef(0);
  const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -79,7 +89,7 @@ export function LearningReader({ actorId, sessionId }: { actorId: string; sessio
 
  /* eslint-disable react-hooks/set-state-in-effect -- Clear externally authorized text when its permission context changes. */
  useEffect(() => {
-  const epoch = ++request.current; setPositionReady(false); setView(null); setEvidence(null); setSelected([]); setContents([]); setError(null); setPaging(null); pageLock.current = false;
+  const epoch = ++request.current; setPositionReady(false); setView(null); setEvidence(null); setSelected([]); setContents([]); setNavigationData(undefined);setNavigationError(null);setNavigationLoading(false);setError(null); setPaging(null); pageLock.current = false;
   rowOffsets.current.clear(); anchor.current = null; restored.current = false; scrollPosition.current = current?.scrollY ?? 0; restoreTarget.current = current?.scrollY ?? 0; focusTarget.current = current?.scrollY ? null : current?.positionRef ?? current?.reference ?? null; setPosition(current?.positionRef ?? current?.reference ?? '');
   if (!ready || !current) { setBusy(false); return; } setBusy(true); const tab = current;
   async function load() {
@@ -88,7 +98,9 @@ export function LearningReader({ actorId, sessionId }: { actorId: string; sessio
    else if (tab.hitIds.length) loaded = [checkedPage(await Promise.all(tab.hitIds.map(id => reopenSource(sessionId, id))), tab.workId, tab.reference)];
    else { const reference = containingSection(sections, tab.reference)?.reference ?? tab.reference; loaded = [checkedPage(await Promise.all([tab.hebrew, tab.english].filter(e => !!e).map(e => retrieveLibrary(tab.workId, sessionId, reference, e!))), tab.workId)]; }
    if (request.current !== epoch) return;
-   setContents(sections); setView({ tabId: tab.id, pages: loaded }); setBusy(false); changeTab({ ...tab, reference: loaded[0].reference, hitIds: loaded[0].hits.map(h => h.id), pages: pointers(loaded) });
+   setContents(sections);
+   if(supportsReadingNavigation(tab.title,sections)){setNavigationLoading(true);void readingNavigation(tab.workId,sessionId).then(data=>{if(request.current===epoch)setNavigationData(data);}).catch(e=>{if(request.current===epoch)setNavigationError(messageOf(e));}).finally(()=>{if(request.current===epoch)setNavigationLoading(false);});}
+   setView({ tabId: tab.id, pages: loaded }); setBusy(false); changeTab({ ...tab, reference: loaded[0].reference, hitIds: loaded[0].hits.map(h => h.id), pages: pointers(loaded) });
    void getSourceHistory(sessionId).then(values => { if (request.current === epoch) setHistory(values.filter(s => !s.is_mock)); }).catch(() => {});
   }
   void load().catch(e => { if (request.current === epoch) { setView(null); setError(messageOf(e)); setBusy(false); } }); const clock = request; return () => { clock.current++; };
@@ -205,14 +217,28 @@ export function LearningReader({ actorId, sessionId }: { actorId: string; sessio
  // prepend. Measure retained rows relative to the content after each commit.
  useLayoutEffect(() => {
   if (composer || sheetOnly || !pages.length) return;
+  const geometry=JSON.stringify([current?.id,width,sheetOpen,sheetPreview,fontSize,appearance.layout,appearance.vowels,appearance.cantillation,appearance.aliyot,appearance.aliyot&&!!navigationData]);
+  if(geometryRef.current!==null&&geometryRef.current!==geometry&&restored.current){
+   focusTarget.current=position||current?.positionRef||current?.reference||null;restoreTarget.current=scrollPosition.current;restored.current=false;rowOffsets.current.clear();
+   setPositionReady(false);
+  }
+  geometryRef.current=geometry;
   let active = true; const epoch = request.current; const handle = scroll.current as (ScrollView & { getInnerViewRef?: () => View | null }) | null; const inner = handle?.getInnerViewRef?.() ?? handle?.getInnerViewNode();
   if (inner) for (const [reference, node] of rowNodes.current) node.measureLayout(inner, (_x, y) => { if (active && request.current === epoch) rowLayout(reference, y); }, () => {});
   return () => { active = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
- }, [view, composer, sheetOnly, width, sheetOpen, sheetPreview, fontSize]);
+ }, [view, composer, sheetOnly, width, sheetOpen, sheetPreview, fontSize,appearance.layout,appearance.vowels,appearance.cantillation,appearance.aliyot,navigationData]);
  // eslint-disable-next-line react-hooks/exhaustive-deps -- Fill the measured viewport after an authorized page commits.
  useEffect(() => { pageLock.current = false; maybeFill(); }, [view]);
 
+ function changeAppearance(next:Partial<ReadingAppearance>){
+  if(pages.length){focusTarget.current=position||current?.positionRef||current?.reference||null;restoreTarget.current=scrollPosition.current;restored.current=false;rowOffsets.current.clear();setPositionReady(false);}
+  setAppearance(value=>({...value,...next}));
+ }
+ function setFontSize(update:(n:number)=>number){changeAppearance({fontSize:Math.max(15,Math.min(33,update(fontSize)))});}
+ const vowelAvailable=[...hebrew.values()].some(segment=>hasVowels(segment.text));
+ const cantillationAvailable=[...hebrew.values()].some(segment=>hasCantillation(segment.text));
+ const aliyahStarts=new Map(navigationData?.portions.flatMap(portion=>portion.aliyot.map(aliyah=>[aliyah.startRef,{portion,aliyah}] as const))??[]);
  const headerReference = position || current?.positionRef || current?.reference;
  const currentWork = works.find(w => w.id === current?.workId);
  const activePassages = pageItems.find(p => p.page === activePage)?.rows.map(r => r.reference) ?? [];
@@ -413,7 +439,12 @@ export function LearningReader({ actorId, sessionId }: { actorId: string; sessio
     {navigator && !composer && !sheetOnly && (
      <View testID="passage-navigator" style={{ borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.sidebar, paddingHorizontal: wide ? 20 : 12, paddingVertical: 14 }}>
       <ScrollView style={{ maxHeight: Math.min(400, height * 0.48) }} contentContainerStyle={{ gap: 12, maxWidth: 960, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
-       <SectionOutline
+       <StructuredSectionPicker
+        title={current?.title??''}
+        navigation={navigationData}
+        loading={navigationLoading}
+        error={navigationError}
+        onRetry={()=>{if(!current)return;const epoch=request.current;setNavigationLoading(true);setNavigationError(null);void readingNavigation(current.workId,sessionId).then(data=>{if(epoch===request.current)setNavigationData(data);}).catch(e=>{if(epoch===request.current)setNavigationError(messageOf(e));}).finally(()=>{if(epoch===request.current)setNavigationLoading(false);});}}
         passages={activePassages}
         contents={contents}
         selected={headerReference ?? ''}
@@ -432,7 +463,10 @@ export function LearningReader({ actorId, sessionId }: { actorId: string; sessio
 
     {/* EXPANDABLE READING OPTIONS BAR (Aa) */}
     {options && !composer && !sheetOnly && (
-     <View style={{ borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.sidebar, paddingHorizontal: wide ? 20 : 12, paddingVertical: 10, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+     <ScrollView testID="reading-options" style={{maxHeight:Math.min(330,height*.45),borderTopWidth:1,borderColor:colors.line,backgroundColor:colors.sidebar}} contentContainerStyle={{paddingHorizontal:wide?20:12,paddingVertical:10,gap:10}}>
+      <Text style={{fontWeight:'700',color:colors.ink}}>Text layout</Text>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{([{layout:'HEBREW_RIGHT',label:'Hebrew right · English left'},{layout:'HEBREW_LEFT',label:'Hebrew left · English right'},{layout:'STACKED',label:'Hebrew above · English below'}] as const).map(choice=><CompactButton key={choice.layout} title={choice.label} active={appearance.layout===choice.layout} onPress={()=>changeAppearance({layout:choice.layout})}/>)}</View>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,alignItems:'center'}}>
       {width < 760 && (['BOTH', 'HEBREW', 'ENGLISH'] as const).map(value => (
        <CompactButton
         key={value}
@@ -443,12 +477,21 @@ export function LearningReader({ actorId, sessionId }: { actorId: string; sessio
       ))}
       <CompactButton title="A−" accessibilityLabel="Smaller text" disabled={fontSize <= 15} onPress={() => setFontSize(n => n - 2)} />
       <Text style={{ fontSize: 12, color: colors.muted, fontWeight: '600' }}>{fontSize}px</Text>
-      <CompactButton title="A+" accessibilityLabel="Larger text" disabled={fontSize >= 29} onPress={() => setFontSize(n => n + 2)} />
+      <CompactButton title="A+" accessibilityLabel="Larger text" disabled={fontSize >= 33} onPress={() => setFontSize(n => n + 2)} />
+      </View>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:16}}>
+       <CheckOption label="Vowels" checked={appearance.vowels} disabled={!vowelAvailable} onChange={()=>changeAppearance({vowels:!appearance.vowels})}/>
+       <CheckOption label="Cantillation" checked={appearance.cantillation} disabled={!cantillationAvailable} onChange={()=>changeAppearance({cantillation:!appearance.cantillation})}/>
+       {!!navigationData?.portions.length&&<CheckOption label="Show aliyah boundaries" checked={appearance.aliyot} onChange={()=>changeAppearance({aliyot:!appearance.aliyot})}/>}
+      </View>
+      <Text style={{fontSize:12,color:colors.muted}}>Marking controls hide or show what this Hebrew edition contains. They do not add missing vowels or cantillation.</Text>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
       <CompactButton title="Editions & Chapters" variant="tint" onPress={() => { remember(); setOptions(false); setComposer('EDIT'); }} />
       <CompactButton title={showHistory ? 'Back to reading' : 'Saved passages'} onPress={() => { remember(); setShowHistory(x => !x); }} />
       <CompactButton title="Select all" disabled={!hits.length} onPress={() => { setSelected(rows.filter(r => r.he?.text.trim() || r.en?.text.trim()).map(r => r.reference)); setOptions(false); }} />
       <CompactButton title="Recheck library" onPress={() => { remember(); setView(null); setReload(n => n + 1); setOptions(false); }} />
-     </View>
+      </View>
+     </ScrollView>
     )}
 
     {/* SELECTION ACTION BAR */}
@@ -610,6 +653,7 @@ export function LearningReader({ actorId, sessionId }: { actorId: string; sessio
            gap: 12,
           }}
          >
+          {appearance.aliyot&&aliyahStarts.has(reference)&&<View testID={`aliyah-${reference}`} style={{padding:10,borderRadius:8,backgroundColor:colors.accentSoft,borderWidth:1,borderColor:colors.accentBorder}}><Text style={{color:colors.ink,fontWeight:'700'}}>{aliyahStarts.get(reference)!.portion.title} · Aliyah {aliyahStarts.get(reference)!.aliyah.number}{aliyahStarts.get(reference)!.portion.heTitle?' · '+aliyahStarts.get(reference)!.portion.heTitle:''}</Text></View>}
           {/* Compact Verse Header */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
            <View style={{ backgroundColor: colors.paper, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: colors.line }}>
@@ -636,23 +680,18 @@ export function LearningReader({ actorId, sessionId }: { actorId: string; sessio
            </Pressable>
           </View>
 
-          {/* Bilingual Formatted Text */}
-          <View style={{ flexDirection: wide ? 'row' : 'column', direction: 'ltr', gap: wide ? 26 : 16 }}>
-           {mode !== 'ENGLISH' && he && (
-            <View testID={`learner-hebrew-${reference}`} style={{ flex: wide ? 1 : undefined, minWidth: 0 }}>
+          {/* Layout/marking changes affect display only, never stored source records. */}
+          <BilingualLayout layout={appearance.layout}
+           hebrew={mode!=='ENGLISH'&&!!he?(            <View testID={`learner-hebrew-${reference}`} style={{ minWidth: 0 }}>
              {hebrew.get(reference)?.text.trim()
-              ? <FormattedPassage text={hebrew.get(reference)!.text} format={hebrew.get(reference)?.format} rtl fontSize={fontSize} />
+              ? <FormattedPassage text={hebrew.get(reference)!.text} format={hebrew.get(reference)?.format} rtl fontSize={fontSize} hebrewDisplay={appearance} />
               : <Paragraph>No Hebrew text supplied at this position.</Paragraph>}
-            </View>
-           )}
-           {mode !== 'HEBREW' && en && (
-            <View testID={`learner-english-${reference}`} style={{ flex: wide ? 1 : undefined, minWidth: 0 }}>
+            </View>):undefined}
+           english={mode!=='HEBREW'&&!!en?(            <View testID={`learner-english-${reference}`} style={{ minWidth: 0 }}>
              {english.get(reference)?.text.trim()
               ? <FormattedPassage text={english.get(reference)!.text} format={english.get(reference)?.format} fontSize={fontSize} />
               : <Paragraph>No translation supplied at this position.</Paragraph>}
-            </View>
-           )}
-          </View>
+            </View>):undefined}/>
 
           {mode === 'HEBREW' && !he && <Paragraph>No Hebrew edition is selected. Open Editions & Chapters to choose one.</Paragraph>}
           {mode === 'ENGLISH' && !en && <Paragraph>No English edition is selected. Open Editions & Chapters to choose one.</Paragraph>}
@@ -675,6 +714,7 @@ export function LearningReader({ actorId, sessionId }: { actorId: string; sessio
               </View>
              }
              fontSize={fontSize}
+             appearance={appearance}
              workId={current.workId}
              reference={reference}
              sessionId={sessionId}

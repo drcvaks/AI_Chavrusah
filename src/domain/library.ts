@@ -30,3 +30,5 @@ export function filteredCategoryCounts(category:LibraryCategory,changes:Record<s
   const approved=status==='APPROVED',total=approved?category.approved:category.total-category.approved;
   return {total,checked:(approved?total:0)+Object.values(changes).filter(c=>c.category_keys.includes(category.key)&&c.approved===approved).reduce((n,c)=>n+Number(c.next)-Number(c.approved),0)};
 }
+
+export type { ReadingDivision, ReadingNavigation } from '../../supabase/functions/_shared/library/navigation';

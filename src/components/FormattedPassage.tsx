@@ -1,18 +1,20 @@
 import {useMemo,useState} from 'react';
 import {Modal,Platform,Pressable,ScrollView,Text,View,type TextStyle} from 'react-native';
 import type {PassageFormatting,PassageRun} from '../../supabase/functions/_shared/library/formatting';
+import {displayHebrew,type ReadingAppearance} from '../domain/reading-appearance';
 import {Button,colors} from './ui';
 
-export function FormattedPassage({text,format,rtl=false,fontSize,expandNotes=false}:{text:string;format?:PassageFormatting;rtl?:boolean;fontSize:number;expandNotes?:boolean}){
+export function FormattedPassage({text,format,rtl=false,fontSize,expandNotes=false,hebrewDisplay}:{text:string;format?:PassageFormatting;rtl?:boolean;fontSize:number;expandNotes?:boolean;hebrewDisplay?:Pick<ReadingAppearance,'vowels'|'cantillation'>}){
  const content=useMemo(()=>format??{paragraphs:text.split(/\n\s*\n/).filter(Boolean).map(value=>[{text:value}]),notes:[]},[format,text]);
  const [openNote,setOpenNote]=useState<string|null>(null),[allNotes,setAllNotes]=useState(expandNotes);
  const noteMap=new Map(content.notes.map(note=>[note.id,note]));
+ const visible=(value:string)=>rtl&&hebrewDisplay?displayHebrew(value,hebrewDisplay):value;
  const size=fontSize+(rtl?2:0);
  const readingStyle:TextStyle={color:colors.ink,fontFamily:Platform.OS==='web'?(rtl?'"Times New Roman", serif':'Georgia, "Times New Roman", serif'):'serif',fontSize:size,lineHeight:size*(rtl?1.9:1.7),writingDirection:rtl?'rtl':'ltr',textAlign:rtl?'right':'left'};
  function runs(values:PassageRun[],notes=false):React.ReactNode[]{return values.map((run,index)=>{
   const note=run.noteId?noteMap.get(run.noteId):null;
   return <Text key={index} accessibilityRole={note&&!notes?'button':undefined} accessibilityLabel={note&&!notes?`Footnote ${note.label}`:undefined} onPress={note&&!notes?()=>{setAllNotes(false);setOpenNote(current=>current===note.id?null:note.id);}:undefined}
-   style={{fontStyle:run.italic?'italic':'normal',fontWeight:run.bold?'700':'400',textDecorationLine:run.underline?'underline':'none',...(run.noteId?{color:'#285E85',fontSize:Math.max(13,size*0.7),fontWeight:'600'}:run.superscript?{fontSize:size*0.72}:{})}}>{run.noteId?`\u2009${run.text}\u2009`:run.text}</Text>;
+   style={{fontStyle:run.italic?'italic':'normal',fontWeight:run.bold?'700':'400',textDecorationLine:run.underline?'underline':'none',...(run.noteId?{color:'#285E85',fontSize:Math.max(13,size*0.7),fontWeight:'600'}:run.superscript?{fontSize:size*0.72}:{})}}>{run.noteId?`\u2009${run.text}\u2009`:visible(run.text)}</Text>;
  });}
  const shown=allNotes?content.notes:[],activeNote=content.notes.find(note=>note.id===openNote);
  return <View style={{width:'100%',maxWidth:760,alignSelf:'center',gap:14}}>

@@ -1,3 +1,6 @@
+import type {ReadingAppearance} from '../domain/reading-appearance';
+import {defaultReadingAppearance} from '../domain/reading-appearance';
+import {BilingualLayout} from './BilingualLayout';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { linkedSources, retrieveLibrary } from '../services/library';
@@ -8,7 +11,7 @@ import { colors, CompactButton, Notice, Paragraph } from './ui';
 import { messageOf } from '../services/auth/controller';
 import { FormattedPassage } from './FormattedPassage';
 
-function CommentaryPassage({ hit, fontSize }: { hit: SourceHit; fontSize: number }) {
+function CommentaryPassage({ hit, fontSize, appearance }: { hit: SourceHit; fontSize: number; appearance:ReadingAppearance }) {
  const segments = useMemo(() => hitSegments(hit), [hit]);
  return (
   <View style={{ gap: 12 }}>
@@ -16,7 +19,7 @@ function CommentaryPassage({ hit, fontSize }: { hit: SourceHit; fontSize: number
     <View key={segment.reference} style={{ gap: 6 }}>
      {segments.length > 1 && <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600' }}>{segment.reference}</Text>}
      {segment.text.trim()
-      ? <FormattedPassage text={segment.text} format={segment.format} rtl={hit.language === 'he'} fontSize={fontSize} />
+      ? <FormattedPassage text={segment.text} format={segment.format} rtl={hit.language === 'he'} fontSize={fontSize} hebrewDisplay={appearance} />
       : <Paragraph>No text supplied at this position.</Paragraph>}
     </View>
    ))}
@@ -24,13 +27,14 @@ function CommentaryPassage({ hit, fontSize }: { hit: SourceHit; fontSize: number
  );
 }
 
-function Group({ group, sessionId, onTab, onEvidence, onCollect, fontSize }: {
+function Group({ group, sessionId, onTab, onEvidence, onCollect, fontSize, appearance }: {
  group: LinkedSourceGroup;
  sessionId: string;
  onTab: (value: Omit<ReadingTab, 'id' | 'hitIds' | 'scrollY'>) => void;
  onEvidence: (hits: SourceHit[]) => void;
  onCollect?: (reference: string, hits: SourceHit[]) => void;
  fontSize: number;
+ appearance:ReadingAppearance;
 }) {
  const [open, setOpen] = useState(false), [hits, setHits] = useState<SourceHit[]>([]), [count, setCount] = useState(2), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
  const he = group.editions.find(e => e.languageFamilyName === 'hebrew' && e.preferred) ?? group.editions.find(e => e.languageFamilyName === 'hebrew') ?? null;
@@ -75,17 +79,19 @@ function Group({ group, sessionId, onTab, onEvidence, onCollect, fontSize }: {
     <>
      {busy && <Paragraph>Opening approved commentary…</Paragraph>}
      {error && <Notice error>{error}</Notice>}
-     {hits.map(hit => (
-      <View key={hit.id} style={{ gap: 10, backgroundColor: colors.white, borderRadius: 8, borderWidth: 1, borderColor: colors.line, padding: 12 }}>
-       <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600' }}>{hit.canonical_ref} · {hit.version_title}</Text>
-       <CommentaryPassage hit={hit} fontSize={fontSize} />
-       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        <CompactButton title="Evidence" accessibilityLabel={`Evidence for ${hit.canonical_ref}`} onPress={() => onEvidence([hit])} />
-        <CompactButton title="Open in tab ↗" accessibilityLabel={`Open ${hit.canonical_ref} in tab`} onPress={() => tab(hit.canonical_ref)} />
-        {onCollect && <CompactButton title="Add to sheet" accessibilityLabel={`Collect ${hit.canonical_ref}`} variant="tint" onPress={() => onCollect(hit.canonical_ref, hits.filter(h => h.canonical_ref === hit.canonical_ref))} />}
+     {[...new Set(hits.map(hit=>hit.canonical_ref))].map(reference=>{
+      const paired=hits.filter(hit=>hit.canonical_ref===reference),he=paired.find(hit=>hit.language==='he'),en=paired.find(hit=>hit.language!=='he');
+      const column=(hit:SourceHit|undefined)=>hit?<View style={{gap:8}}><Text style={{color:colors.muted,fontSize:11.5}}>{hit.version_title}</Text><CommentaryPassage hit={hit} fontSize={fontSize} appearance={appearance}/></View>:undefined;
+      return <View key={reference} style={{gap:10,backgroundColor:colors.white,borderRadius:8,borderWidth:1,borderColor:colors.line,padding:12}}>
+       <Text style={{color:colors.muted,fontSize:12,fontWeight:'600'}}>{reference}</Text>
+       <BilingualLayout layout={appearance.layout} hebrew={column(he)} english={column(en)}/>
+       <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
+        <CompactButton title="Evidence" accessibilityLabel={`Evidence for ${reference}`} onPress={()=>onEvidence(paired)}/>
+        <CompactButton title="Open in tab ↗" accessibilityLabel={`Open ${reference} in tab`} onPress={()=>tab(reference)}/>
+        {onCollect&&<CompactButton title="Add to sheet" accessibilityLabel={`Collect ${reference}`} variant="tint" onPress={()=>onCollect(reference,paired)}/>}
        </View>
-      </View>
-     ))}
+      </View>;
+     })}
      {!busy && count < group.references.length && (
       <View style={{ alignItems: 'flex-start' }}>
        <CompactButton title={`Show more ${group.title} comments`} variant="tint" onPress={() => { setBusy(true); setHits([]); setCount(n => n + 2); }} />
@@ -97,7 +103,7 @@ function Group({ group, sessionId, onTab, onEvidence, onCollect, fontSize }: {
  );
 }
 
-export function InlineCommentaries({ workId, reference, sessionId, onTab, onEvidence, onCollect, tools, fontSize = 21 }: {
+export function InlineCommentaries({ workId, reference, sessionId, onTab, onEvidence, onCollect, tools, fontSize = 21, appearance=defaultReadingAppearance }: {
  workId: string;
  reference: string;
  sessionId: string;
@@ -106,6 +112,7 @@ export function InlineCommentaries({ workId, reference, sessionId, onTab, onEvid
  onCollect?: (reference: string, hits: SourceHit[]) => void;
  tools?: React.ReactNode;
  fontSize?: number;
+ appearance?:ReadingAppearance;
 }) {
  const [open, setOpen] = useState(false), [groups, setGroups] = useState<LinkedSourceGroup[]>([]), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
 
@@ -149,7 +156,7 @@ export function InlineCommentaries({ workId, reference, sessionId, onTab, onEvid
      {error && <Notice error>{error}</Notice>}
      {!busy && !error && !groups.length && <Paragraph>No linked commentaries are currently available in your approved library.</Paragraph>}
      {groups.map(group => (
-      <Group key={group.id} group={group} sessionId={sessionId} onTab={onTab} onEvidence={onEvidence} onCollect={onCollect} fontSize={fontSize} />
+      <Group key={group.id} group={group} sessionId={sessionId} onTab={onTab} onEvidence={onEvidence} onCollect={onCollect} fontSize={fontSize} appearance={appearance} />
      ))}
     </>
    )}

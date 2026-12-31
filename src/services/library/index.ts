@@ -33,3 +33,5 @@ export async function retrieveLibrary(workId: string, sessionId: string, referen
 export async function editionShortlist(workId:string,refresh=false){return (await invoke<{shortlist:ShortlistSnapshot}>({action:'shortlist',work_id:workId,refresh:String(refresh)})).shortlist;}
 export async function readingContents(workId:string,sessionId:string){return (await invoke<{contents:ContentSection[]}>({action:'contents',work_id:workId,session_id:sessionId})).contents;}
 export async function linkedSources(workId:string,sessionId:string,reference:string){return (await invoke<{groups:LinkedSourceGroup[]}>({action:'links',work_id:workId,session_id:sessionId,reference})).groups;}
+
+export async function readingNavigation(workId:string,sessionId:string){return (await invoke<{navigation:import('../../domain/library').ReadingNavigation}>({action:'navigation',work_id:workId,session_id:sessionId})).navigation;}

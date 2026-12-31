@@ -2,12 +2,13 @@ import { useContentDimensions } from './ContentViewport';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { editions, readingContents } from '../services/library';
-import { readableSections, type ContentSection, type Edition } from '../domain/library';
+import { editions, readingContents, readingNavigation } from '../services/library';
+import { readableSections, type ContentSection, type Edition, type ReadingNavigation } from '../domain/library';
 import type { ReadingTab } from '../domain/reader';
 import { colors, CompactButton, Notice, Paragraph } from './ui';
 import { messageOf } from '../services/auth/controller';
-import { SectionOutline } from './SectionOutline';
+import { StructuredSectionPicker } from './StructuredSectionPicker';
+import { supportsReadingNavigation } from '../domain/structured-navigation';
 import { groupApprovedWorks, type ReadingWork, type SourceKind } from '../domain/source-browser';
 
 export interface SourceOpenOptions { newTab?: boolean; background?: boolean }
@@ -58,6 +59,7 @@ export function SourceComposer({
  const [error, setError] = useState<string | null>(null);
  const [queued, setQueued] = useState('');
  const request = useRef(0);
+ const [navigation,setNavigation]=useState<ReadingNavigation|undefined>(),[navigationLoading,setNavigationLoading]=useState(false),[navigationError,setNavigationError]=useState<string|null>(null);
 
  const grouped = useMemo(
   () => groupApprovedWorks(works, bookQuery, kind, activeRoot),
@@ -70,7 +72,8 @@ export function SourceComposer({
    if (request.current !== epoch) return;
    setWork(w);
    setChoices(allowed);
-   setContents(sections);
+   setContents(sections);setNavigation(undefined);setNavigationError(null);
+   if(supportsReadingNavigation(w.title,sections)){setNavigationLoading(true);void readingNavigation(w.id,sessionId).then(value=>{if(request.current===epoch)setNavigation(value);}).catch(e=>{if(request.current===epoch)setNavigationError(messageOf(e));}).finally(()=>{if(request.current===epoch)setNavigationLoading(false);});}else setNavigationLoading(false);
    setReference(existing?.reference ?? readableSections(sections)[0]?.reference ?? '');
    const pick = (family: string, edition: Edition | null | undefined) =>
     allowed.find(e => e.versionTitle === edition?.versionTitle && e.language === edition?.language && (family === 'english' ? e.languageFamilyName !== 'hebrew' : e.languageFamilyName === family))
@@ -91,7 +94,7 @@ export function SourceComposer({
   const epoch = ++request.current;
   setWork(w);
   setChoices([]);
-  setContents([]);
+  setContents([]);setNavigation(undefined);setNavigationError(null);setNavigationLoading(false);
   setBusy(true);
   setError(null);
   setQueued('');
@@ -283,7 +286,7 @@ export function SourceComposer({
          <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back to approved books"
-          onPress={() => { request.current++;setChoices([]);setContents([]);setBusy(false);setWork(null); setError(null); setQueued(''); }}
+          onPress={() => { request.current++;setChoices([]);setContents([]);setNavigation(undefined);setNavigationLoading(false);setBusy(false);setWork(null); setError(null); setQueued(''); }}
           style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 9, borderWidth: 1, borderColor: colors.line, backgroundColor: pressed ? colors.tint : colors.paper, alignItems: 'center', justifyContent: 'center' })}
          >
           <Text style={{ fontSize: 18, color: colors.ink, fontWeight: '600' }}>←</Text>
@@ -371,7 +374,12 @@ export function SourceComposer({
 
        {!busy && !error && (
         <View style={{ backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: wide ? 20 : 14, gap: 14 }}>
-         <SectionOutline
+         <StructuredSectionPicker
+          title={work.title}
+          navigation={navigation}
+          loading={navigationLoading}
+          error={navigationError}
+          onRetry={()=>{const epoch=request.current;setNavigationLoading(true);setNavigationError(null);void readingNavigation(work.id,sessionId).then(value=>{if(epoch===request.current)setNavigation(value);}).catch(e=>{if(epoch===request.current)setNavigationError(messageOf(e));}).finally(()=>{if(epoch===request.current)setNavigationLoading(false);});}}
           contents={contents}
           selected={reference}
           passages={initial?.workId === work.id ? passages : []}

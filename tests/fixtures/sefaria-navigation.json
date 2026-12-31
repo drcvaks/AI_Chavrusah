@@ -1,0 +1,589 @@
+{
+  "Genesis": {
+    "title": "Genesis",
+    "alt_structs": {
+      "Parasha": {
+        "nodes": [
+          {
+            "nodeType": "ArrayMapNode",
+            "depth": 1,
+            "wholeRef": "Genesis 1:1-6:8",
+            "addressTypes": [
+              "Aliyah"
+            ],
+            "sectionNames": [
+              "Aliyah"
+            ],
+            "refs": [
+              "Genesis 1:1-2:3",
+              "Genesis 2:4-2:19",
+              "Genesis 2:20-3:21",
+              "Genesis 3:22-4:18",
+              "Genesis 4:19-4:22",
+              "Genesis 4:23-5:24",
+              "Genesis 5:25-6:8"
+            ],
+            "match_templates": [
+              {
+                "term_slugs": [
+                  "parasha",
+                  "bereshit"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "bereshit"
+                ],
+                "scope": "any"
+              }
+            ],
+            "isMapReferenceable": false,
+            "sharedTitle": "Bereshit"
+          },
+          {
+            "nodeType": "ArrayMapNode",
+            "depth": 1,
+            "wholeRef": "Genesis 6:9-11:32",
+            "addressTypes": [
+              "Aliyah"
+            ],
+            "sectionNames": [
+              "Aliyah"
+            ],
+            "refs": [
+              "Genesis 6:9-6:22",
+              "Genesis 7:1-7:16",
+              "Genesis 7:17-8:14",
+              "Genesis 8:15-9:7",
+              "Genesis 9:8-9:17",
+              "Genesis 9:18-10:32",
+              "Genesis 11:1-11:32"
+            ],
+            "match_templates": [
+              {
+                "term_slugs": [
+                  "parasha",
+                  "noach"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "noach"
+                ],
+                "scope": "any"
+              }
+            ],
+            "isMapReferenceable": false,
+            "sharedTitle": "Noach"
+          }
+        ]
+      }
+    }
+  },
+  "Shabbat": {
+    "title": "Shabbat",
+    "alt_structs": {
+      "Chapters": {
+        "nodes": [
+          {
+            "nodeType": "ArrayMapNode",
+            "depth": 0,
+            "wholeRef": "Shabbat 2a:1-20b:4",
+            "includeSections": true,
+            "match_templates": [
+              {
+                "term_slugs": [
+                  "perek",
+                  "chapter-134"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "perek",
+                  "first"
+                ]
+              },
+              {
+                "term_slugs": [
+                  "chapter-134"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "bavli",
+                  "chapter-134"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "bavli",
+                  "chapter-134"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "chapter-134"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "gemara",
+                  "chapter-134"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "bavli",
+                  "perek",
+                  "chapter-134"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "bavli",
+                  "perek",
+                  "chapter-134"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "perek",
+                  "chapter-134"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "gemara",
+                  "perek",
+                  "chapter-134"
+                ],
+                "scope": "any"
+              }
+            ],
+            "numeric_equivalent": 1,
+            "titles": [
+              {
+                "lang": "en",
+                "text": "Chapter 1; Yetziot HaShabbat",
+                "primary": true
+              },
+              {
+                "lang": "he",
+                "text": "יציאות השבת",
+                "primary": true
+              }
+            ]
+          },
+          {
+            "nodeType": "ArrayMapNode",
+            "depth": 0,
+            "wholeRef": "Shabbat 20b:5-36b:2",
+            "includeSections": true,
+            "match_templates": [
+              {
+                "term_slugs": [
+                  "perek",
+                  "chapter-227"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "perek",
+                  "second"
+                ]
+              },
+              {
+                "term_slugs": [
+                  "chapter-227"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "bavli",
+                  "chapter-227"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "bavli",
+                  "chapter-227"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "chapter-227"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "gemara",
+                  "chapter-227"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "bavli",
+                  "perek",
+                  "chapter-227"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "bavli",
+                  "perek",
+                  "chapter-227"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "perek",
+                  "chapter-227"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "gemara",
+                  "perek",
+                  "chapter-227"
+                ],
+                "scope": "any"
+              }
+            ],
+            "numeric_equivalent": 2,
+            "titles": [
+              {
+                "lang": "en",
+                "text": "Chapter 2; BaMeh Madlikin",
+                "primary": true
+              },
+              {
+                "lang": "he",
+                "text": "במה מדליקין",
+                "primary": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "Berakhot": {
+    "title": "Berakhot",
+    "alt_structs": {
+      "Chapters": {
+        "nodes": [
+          {
+            "nodeType": "ArrayMapNode",
+            "depth": 0,
+            "wholeRef": "Berakhot 2a:1-13a:15",
+            "includeSections": true,
+            "match_templates": [
+              {
+                "term_slugs": [
+                  "perek",
+                  "chapter-17"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "perek",
+                  "first"
+                ]
+              },
+              {
+                "term_slugs": [
+                  "chapter-17"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "bavli",
+                  "chapter-17"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "bavli",
+                  "chapter-17"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "chapter-17"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "gemara",
+                  "chapter-17"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "bavli",
+                  "perek",
+                  "chapter-17"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "bavli",
+                  "perek",
+                  "chapter-17"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "perek",
+                  "chapter-17"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "gemara",
+                  "perek",
+                  "chapter-17"
+                ],
+                "scope": "any"
+              }
+            ],
+            "numeric_equivalent": 1,
+            "titles": [
+              {
+                "primary": true,
+                "lang": "en",
+                "text": "Chapter 1; MeEimatai"
+              },
+              {
+                "primary": true,
+                "lang": "he",
+                "text": "מאימתי"
+              }
+            ]
+          },
+          {
+            "nodeType": "ArrayMapNode",
+            "depth": 0,
+            "wholeRef": "Berakhot 13a:16-17b:11",
+            "includeSections": true,
+            "match_templates": [
+              {
+                "term_slugs": [
+                  "perek",
+                  "chapter-27"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "perek",
+                  "second"
+                ]
+              },
+              {
+                "term_slugs": [
+                  "chapter-27"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "bavli",
+                  "chapter-27"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "bavli",
+                  "chapter-27"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "chapter-27"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "gemara",
+                  "chapter-27"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "bavli",
+                  "perek",
+                  "chapter-27"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "bavli",
+                  "perek",
+                  "chapter-27"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "talmud",
+                  "perek",
+                  "chapter-27"
+                ],
+                "scope": "any"
+              },
+              {
+                "term_slugs": [
+                  "gemara",
+                  "perek",
+                  "chapter-27"
+                ],
+                "scope": "any"
+              }
+            ],
+            "numeric_equivalent": 2,
+            "titles": [
+              {
+                "primary": true,
+                "lang": "en",
+                "text": "Chapter 2; Hayah Korei"
+              },
+              {
+                "primary": true,
+                "lang": "he",
+                "text": "היה קורא"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "terms": {
+    "Bereshit": {
+      "titles": [
+        {
+          "primary": true,
+          "text": "Bereshit",
+          "lang": "en"
+        },
+        {
+          "primary": true,
+          "text": "בראשית",
+          "lang": "he"
+        },
+        {
+          "text": "Parashat Bereshit",
+          "lang": "en"
+        },
+        {
+          "text": "פרשת בראשית",
+          "lang": "he"
+        },
+        {
+          "text": "Parashat Bereishit",
+          "lang": "en"
+        },
+        {
+          "text": "Parashat Genesis",
+          "lang": "en"
+        },
+        {
+          "text": "Genesis",
+          "lang": "en"
+        },
+        {
+          "text": "Bereishit",
+          "lang": "en"
+        },
+        {
+          "text": "Breishit",
+          "lang": "en"
+        },
+        {
+          "text": "Bereshis",
+          "lang": "en"
+        }
+      ]
+    },
+    "Noach": {
+      "titles": [
+        {
+          "primary": true,
+          "text": "Noach",
+          "lang": "en"
+        },
+        {
+          "primary": true,
+          "text": "נח",
+          "lang": "he"
+        },
+        {
+          "text": "Parashat Noach",
+          "lang": "en"
+        },
+        {
+          "text": "פרשת נח",
+          "lang": "he"
+        },
+        {
+          "text": "Noah",
+          "lang": "en"
+        },
+        {
+          "text": "Parshat Noah",
+          "lang": "en"
+        }
+      ]
+    }
+  }
+}

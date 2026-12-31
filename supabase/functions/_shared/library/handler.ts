@@ -1,6 +1,7 @@
 import type { GatewayServices } from '../sources/handler.ts';
 import { normalizeCatalog, record, required } from './catalog.ts';
 import { fetchExactText, getVersions, identifyEditions, resolveReference, type Fetcher } from './sefaria.ts';
+import { fetchReadingNavigation, type ReadingNavigation } from './navigation.ts';
 import { contentSections } from './contents.ts';
 import { reviewSection } from './review.ts';
 import { fetchShortlist, type ShortlistData } from './shortlist.ts';
@@ -10,6 +11,7 @@ const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Head
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers });
 const hash = async (value: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))].map(b => b.toString(16).padStart(2, '0')).join('');
 export function createLibraryHandler(services: GatewayServices, provider: Fetcher, shortlistProvider: (title:string)=>Promise<ShortlistData> = fetchShortlist) {
+  const navigationCache=new Map<string,{at:number;data:ReadingNavigation}>();
   return async (request: Request): Promise<Response> => {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405);
@@ -81,6 +83,20 @@ export function createLibraryHandler(services: GatewayServices, provider: Fetche
         const contents=contentSections(await provider('/api/shape/'+encodeURIComponent(title)),record(metadata));
         const after=record(await decide());if(after.allowed!==true)return json({error:'Source is outside the currently approved library.'},403);
         return json({contents});
+      }
+      if(body.action==='navigation') {
+        const editionAccess=()=>rpc('library_allowed_editions',{p_actor:actor,p_session:body.session_id,p_work:body.work_id});
+        const editions=await editionAccess();if(!Array.isArray(editions)||!editions.length)return json({error:'No editions are currently approved for this work.'},403);
+        const cached=navigationCache.get(title);
+        const fresh=!!cached&&Date.now()-cached.at<86400000;
+        const data=fresh?cached.data:await fetchReadingNavigation(provider,title);
+        const after=record(await decide());if(after.allowed!==true)return json({error:'Source is outside the currently approved library.'},403);
+        const remaining=await editionAccess();if(!Array.isArray(remaining)||!remaining.length)return json({error:'No editions are currently approved for this work.'},403);
+        if(!fresh){
+          if(navigationCache.size>=100)navigationCache.delete(navigationCache.keys().next().value!);
+          navigationCache.set(title,{at:Date.now(),data});
+        }
+        return json({navigation:data});
       }
       if(body.action==='links') {
         if(typeof body.reference!=='string'||body.reference.length>300)return json({error:'Choose an exact reference.'},400);
