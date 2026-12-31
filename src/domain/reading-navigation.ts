@@ -24,6 +24,11 @@ export function filterSections(contents: ContentSection[], query: string): Conte
  });
 }
 export function referenceWithin(reference: string, section: string) { return reference === section || reference.startsWith(section + ':'); }
+// Complex catalog nodes do not always share a simple textual prefix with
+// their descendants. Follow the supplied tree when locating the selection.
+export function sectionContainsReference(section: Pick<ContentSection, 'reference' | 'children'>, reference: string): boolean {
+ return referenceWithin(reference, section.reference) || section.children.some(child=>sectionContainsReference(child,reference));
+}
 // undefined means the catalog cannot locate this section; null is an actual
 // book boundary. Never manufacture verse numbers across commentary gaps.
 export function adjacentSection(contents: ContentSection[], reference: string, direction: -1 | 1): string | null | undefined {

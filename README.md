@@ -14,7 +14,7 @@ The earlier [reading navigation report](Planning/Reading-Navigation-and-Preview-
 
 The redesigned learning workspace adds an approved-library browser, direct commentary tabs, passage selection, and private source sheets available from My Learning. Sheets collect exact passages with their approved Hebrew/translation editions, editable learner notes and ordering, and a printable bilingual layout. Source text is reauthorized whenever a sheet opens or prints; saved sheets store pointers rather than copied quotations. See the [workspace and source-sheet report](Planning/Workspace-and-Source-Sheets-Report.md) for behavior, security boundaries and testing.
 
-The chapter picker now shows all chapters together (including all 50 for Genesis), without chapter pagination. Narrow screens scroll the grid naturally; deeper verse/comment choices remain paged.
+The section picker has no pagination at any level: chapters, nested commentary sections, verses, and Talmud daf sides remain directly available in their original order. Lists over 80 choices use a bounded scrollable grid, with filtering, Clear filter, and Show current selection shortcuts. See the [universal section picker report](Planning/Universal-Section-Picker-Report.md).
 
 The [Antigravity UI integration report](Planning/Antigravity-UI-Integration-Report.md) records the comparison against the Antigravity branch, the new responsive navigation/dashboard, integration fixes, and approval-boundary checks.
 

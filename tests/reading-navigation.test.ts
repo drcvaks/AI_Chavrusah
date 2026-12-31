@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjacentSection, containingSection, filterSections, MAX_READING_PAGES, MAX_READING_TABS, referenceWithin } from '../src/domain/reading-navigation';
+import { adjacentSection, containingSection, filterSections, MAX_READING_PAGES, MAX_READING_TABS, referenceWithin, sectionContainsReference } from '../src/domain/reading-navigation';
 import { parseWorkspace, serializeWorkspace, type ReadingTab } from '../src/domain/reader';
 import type { ContentSection } from '../src/domain/library';
 
@@ -21,4 +21,26 @@ describe('chapter and passage navigation', () => {
  it('ignores forged or oversized saved page lists and retains the legacy tab', () => { expect(parseWorkspace(JSON.stringify({ tabs: [{ ...tab, pages: [{ reference: 'Fixture 1', hitIds: ['forged'] }] }] })).tabs[0].pages).toBeUndefined(); expect(parseWorkspace(JSON.stringify({ tabs: [{ ...tab, pages: Array(9).fill({ reference: 'Fixture 1', hitIds: [id(3)] }) }] })).tabs[0].pages).toBeUndefined(); });
  it('continues across commentary gaps using actual provider sections', () => { const sparse = [leaf('Rashi on Genesis 2:9'), leaf('Rashi on Genesis 2:11')]; expect(adjacentSection(sparse, 'Rashi on Genesis 2:9:1', 1)).toBe('Rashi on Genesis 2:11'); expect(adjacentSection(sparse, 'Rashi on Genesis 2:11', -1)).toBe('Rashi on Genesis 2:9'); });
  it('distinguishes book boundaries from unavailable navigation metadata', () => { expect(adjacentSection(tree, 'Rashi on Genesis 1:1', -1)).toBeNull(); expect(adjacentSection(tree, 'Rashi on Genesis 2:1', 1)).toBeNull(); expect(adjacentSection(tree, 'Unknown 1', 1)).toBeUndefined(); });
+});
+
+describe('large and nested catalog selection',()=>{
+ it('keeps long Talmud side lists in supplied order, including later dapim',()=>{
+  const sides=Array.from({length:130},(_,i)=>leaf(`Fixture Talmud ${2+Math.floor(i/2)}${i%2?'b':'a'}`));
+  expect(filterSections(sides,'')).toBe(sides);expect(filterSections(sides,'Fixture Talmud 66b').map(n=>n.reference)).toEqual(['Fixture Talmud 66b']);
+ });
+ it('retains all children in a large commentary chapter and its actual gaps',()=>{
+  const children=Array.from({length:100},(_,i)=>leaf(`Fixture Commentary 1:${i*2+1}`));const parent={...leaf('Fixture Commentary 1'),children};
+  expect(filterSections([parent],'Fixture Commentary 1')[0].children).toHaveLength(100);
+  expect(filterSections([parent],'Fixture Commentary 1:199')[0].children.map(n=>n.reference)).toEqual(['Fixture Commentary 1:199']);
+ });
+ it('retains the ancestry of deeply nested complex-work sections',()=>{
+  const deep={...leaf('Complex Fixture, Part One'),children:[{...leaf('Complex Fixture, Part One, Gate'),children:[leaf('Complex Fixture, Part One, Gate 75')]}]};
+  const result=filterSections([deep],'Gate 75');expect(result[0].children[0].children[0].reference).toBe('Complex Fixture, Part One, Gate 75');
+ });
+});
+
+it('finds the current choice through actual complex-work ancestry',()=>{
+ const parent={...leaf('Fixture, Part One'),children:[leaf('Fixture, Part One, Gate 75')]};
+ expect(sectionContainsReference(parent,'Fixture, Part One, Gate 75:2')).toBe(true);
+ expect(sectionContainsReference(parent,'Fixture, Part One, Gate 750:2')).toBe(false);
 });

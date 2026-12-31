@@ -120,6 +120,8 @@ export function SourceComposer({
  const englishEditions = useMemo(() => choices.filter(e => e.languageFamilyName !== 'hebrew'), [choices]);
  const related = useMemo(() => (work ? works.filter(w => w.base_titles?.includes(work.title)) : []), [work, works]);
  const sectionCount = useMemo(() => readableSections(contents).length, [contents]);
+ const referenceExample = readableSections(contents)[0]?.reference ?? work?.title ?? 'reference';
+ const isTalmud = contents.some(section=>/ \d+[ab]$/.test(section.reference));
  const isTanakh = !!work?.paths?.some(p => p[0] === 'Tanakh');
 
  function openReference(ref: string, forceBackground?: boolean) {
@@ -292,7 +294,7 @@ export function SourceComposer({
            {!!work.he_title && <Text numberOfLines={1} style={{ fontSize: 16, color: colors.muted, writingDirection: 'rtl' }}>{work.he_title}</Text>}
           </View>
           <Text style={{ fontSize: 12, color: colors.muted }}>
-           {busy ? 'Loading approved chapters & editions…' : `${contents.length} ${isTanakh ? 'chapters' : 'section groups'}${sectionCount!==contents.length?` · ${sectionCount} sections`:''} · Approved library`}
+           {busy ? 'Loading approved chapters & editions…' : `${contents.length} ${isTanakh ? 'chapters' : isTalmud ? 'daf sides' : 'section groups'}${sectionCount!==contents.length?` · ${sectionCount} sections`:''} · Approved library`}
           </Text>
          </View>
         </View>
@@ -386,12 +388,12 @@ export function SourceComposer({
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
            <Pressable accessibilityRole="button" accessibilityLabel="Enter exact reference" onPress={() => setShowExactRef(x => !x)}>
             <Text style={{ fontSize: 12.5, fontWeight: '600', color: colors.muted }}>
-             {showExactRef ? '▾ Hide exact reference input' : '▸ Jump to exact reference (e.g. Genesis 1:1)'}
+             {showExactRef ? '▾ Hide exact reference input' : `▸ Jump to exact reference (e.g. ${referenceExample})`}
             </Text>
            </Pressable>
            {!!initial && (
             <CompactButton
-             title="Apply editions to current chapter"
+             title="Apply editions to current section"
              variant="primary"
              disabled={!reference.trim() || (!hebrew && !english)}
              onPress={() => openReference(reference, false)}
@@ -405,7 +407,7 @@ export function SourceComposer({
              value={reference}
              onChangeText={setReference}
              maxLength={300}
-             placeholder="e.g. Genesis 1:1"
+             placeholder={`e.g. ${referenceExample}`}
              placeholderTextColor={colors.subtle}
              style={{ flex: 1, minWidth: 200, height: 38, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 8, paddingHorizontal: 12, backgroundColor: colors.paper, fontSize: 14, color: colors.ink }}
             />

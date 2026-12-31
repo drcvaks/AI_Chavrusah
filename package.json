@@ -18,6 +18,7 @@
     "test:library:hosted": "node --env-file=.env scripts/test-hosted-library.mjs",
     "test:reader:hosted": "node --env-file=.env scripts/test-hosted-reader.mjs",
     "test:redesign:hosted": "node --env-file=.env scripts/test-hosted-redesign.mjs",
+    "test:section-picker:hosted": "node --env-file=.env scripts/test-hosted-section-picker.mjs",
     "test:usability:hosted": "node --env-file=.env scripts/test-hosted-usability.mjs",
     "test:navigation:hosted": "node --env-file=.env scripts/test-hosted-navigation.mjs",
     "test:workspace:hosted": "node --env-file=.env scripts/test-hosted-workspace.mjs",
