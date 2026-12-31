@@ -5,7 +5,7 @@ import type { ContentSection } from '../domain/library';
 import { filterSections, referenceWithin } from '../domain/reading-navigation';
 import { colors, CompactButton, Paragraph } from './ui';
 
-const PAGE_SIZE = 24;
+const PASSAGE_PAGE_SIZE = 24;
 
 // One catalog level at a time; references always come from authorized metadata.
 export function SectionOutline({
@@ -49,7 +49,9 @@ export function SectionOutline({
   return filterSections(level, query);
  }, [showPassages, passages, query, level]);
 
- const pages = Math.max(1, Math.ceil(nodes.length / PAGE_SIZE));
+ // Keep every chapter together; only deeper verse/comment choices are paged.
+ const pageSize = showPassages || trail.length ? PASSAGE_PAGE_SIZE : Math.max(1, nodes.length);
+ const pages = Math.max(1, Math.ceil(nodes.length / pageSize));
  const current = Math.min(page, pages - 1);
  const cols = width >= 960 ? 10 : width >= 640 ? 8 : 5;
  const tileBasis = `${(100 / cols) - 1.4}%` as const;
@@ -134,7 +136,7 @@ export function SectionOutline({
    </View>
 
    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-    {nodes.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE).map(node => {
+    {nodes.slice(current * pageSize, (current + 1) * pageSize).map(node => {
      const short = shortLabel(node.reference, node.label);
      const checked = referenceWithin(selected, node.reference);
      const isLong = short.length > 6;
