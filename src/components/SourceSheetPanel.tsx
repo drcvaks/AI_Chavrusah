@@ -1,5 +1,6 @@
+import { useContentDimensions } from './ContentViewport';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Modal, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { listSourceSheets, openSourceSheet, saveSourceSheet } from '../services/source-sheets';
 import { printSourceSheet } from '../services/source-sheets/print';
@@ -7,7 +8,7 @@ import { indexedPassage, indexSheetPassages, moveSheetEntry, sourceSheetHtml, ty
 import { recentSheets } from '../domain/sheet-navigation';
 import type { SourceHit } from '../domain/sources';
 import { messageOf } from '../services/auth/controller';
-import { Button, colors, Field, Notice, Paragraph } from './ui';
+import { Button, colors, CompactButton, Field, Notice, Paragraph } from './ui';
 import { FormattedPassage } from './FormattedPassage';
 import { CheckOption, Choice } from './learning-ui';
 
@@ -16,7 +17,7 @@ export function SourceSheetPanel({ visible, docked, embedded = false, accessEpoc
  visible: boolean; docked: boolean; embedded?: boolean; accessEpoch: number; menuRequest?: number; pending: SheetEntry[]; onAdded: () => void; onCancelCollect?: () => void; onClose: () => void;
  onOpen?: (reference: string, hits: SourceHit[]) => void; onPreviewChange?: (preview: boolean) => void;
 }) {
- const { width } = useWindowDimensions();
+ const { width } = useContentDimensions();
  const [list, setList] = useState<SheetSummary[]>([]), [selected, setSelected] = useState<string | null>(null), [sheet, setSheet] = useState<SourceSheet | null>(null);
  const [title, setTitle] = useState(''), [introduction, setIntroduction] = useState(''), [entries, setEntries] = useState<SheetEntry[]>([]), [revision, setRevision] = useState<number | null>(null);
  const [placement,setPlacement]=useState(0);
@@ -180,5 +181,5 @@ export function SourceSheetPanel({ visible, docked, embedded = false, accessEpoc
  return <Modal visible={visible} animationType="slide" onRequestClose={close}>{content}</Modal>;
 }
 function Small({ title, label, disabled = false, onPress }: { title: string; label?: string; disabled?: boolean; onPress: () => void }) {
- return <Pressable accessibilityRole="button" accessibilityLabel={label ?? title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={{ paddingVertical: 12, paddingHorizontal: 8, minHeight: 44, opacity: disabled ? .45 : 1 }}><Text style={{ color: colors.ink, fontSize: 13, fontWeight: '600' }}>{title}</Text></Pressable>;
+ return <CompactButton title={title} accessibilityLabel={label ?? title} disabled={disabled} variant={title === 'Remove' ? 'danger' : title === 'Save' || title === 'Print' ? 'primary' : title === 'Preview' || title === 'New sheet' ? 'tint' : 'outline'} onPress={onPress} />;
 }
